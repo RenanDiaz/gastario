@@ -140,12 +140,14 @@ struct MovementDetailView: View {
         }
         .task(id: router.noteToEdit) {
             guard router.noteToEdit == movement.id else { return }
-            router.noteToEdit = nil
             // Presentar la hoja a mitad del push puede fallar en silencio: se espera a que termine.
             guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
             commitNote()
             focusNote = true
             editing = true
+            // Se limpia al final: cambiar el id de este `.task` lo cancela, y antes se limpiaba
+            // antes de esperar, así que la hoja nunca se abría.
+            router.noteToEdit = nil
         }
         .attachmentPresenters(attachmentFlow, movement: movement)
     }

@@ -52,8 +52,8 @@ struct EditMovementView: View {
                 }
             }
             .task {
-                // El foco que se pone mientras la hoja sube se pierde: probado en el iPhone,
-                // con `onAppear` el cursor no quedaba en la nota. Se espera a que termine.
+                // Se enfoca cuando la hoja terminó de subir: un foco puesto mientras sube puede
+                // perderse.
                 guard focusNote, (try? await Task.sleep(for: .milliseconds(600))) != nil else { return }
                 noteFocused = true
             }
