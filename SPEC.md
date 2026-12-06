@@ -571,7 +571,7 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
 | Falla el `Save File` de la bandeja | — | Perdida: el atajo se detiene antes de Gastario (ver Riesgos) |
 
 **Alcance.**
-- **Registro.** Un archivo por captura en la carpeta de la bandeja (por defecto `iCloud Drive/Gastario-Bandeja/`), llamado `<src>-<captureID>.json`. Un archivo por captura y no un archivo con una línea por captura: no depende de que Atajos escriba el JSON en una sola línea, el HTML de un Yappy entra sin problema y no hay carrera entre el atajo que escribe y la app que lee.
+- **Registro.** Un archivo por captura en la carpeta de la bandeja (por defecto `iCloud Drive/Shortcuts/Gastario-Bandeja/`: `Save File` escribe dentro de la carpeta de Atajos, Q9), llamado `<src>-<captureID>.json`. Un archivo por captura y no un archivo con una línea por captura: no depende de que Atajos escriba el JSON en una sola línea, el HTML de un Yappy entra sin problema y no hay carrera entre el atajo que escribe y la app que lee.
 
   | Clave | Tarjeta | Yappy |
   |---|---|---|
@@ -679,7 +679,7 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
 - **AC-40. Lo borrado no vuelve.** Borro un pago rechazado apenas se captura → no reaparece al conciliar.
 
 **Gate de salida.**
-- [ ] Q9 respondida antes de empezar.
+- [ ] Q9 respondida antes de empezar. Formato y carpeta respondidos (6/12); falta `Save File` dentro de la automatización de Wallet.
 - [ ] `scripts/verify.sh` verde en Linux (`GastarioParsing`) y en el job `macos`.
 - [ ] 📱 Elegir la carpeta en Ajustes. Pagar con Apple Pay → el archivo aparece en la bandeja y, abriendo la app pasados 10 minutos, pasa a `Procesados/` sin movimiento nuevo (AC-36).
 - [ ] 📱 AC-35 con el atajo de prueba (escribe en la bandeja y no llama a Gastario): abrir la app pasados 10 minutos → recuperado y llega la notificación.
@@ -987,4 +987,4 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
 | Q6 | Entre 5 y 10 `counterparty` crudos de tarjeta, tal como llegan (con prefijos, sucursales, mayúsculas), para fijar las reglas de `CounterpartyNormalizer`. | F9 |
 | Q7 | ¿Las facturas llegan a una cuenta de correo configurada en Mail del iPhone? El trigger solo ve esas cuentas. | S1 |
 | Q8 | ¿Se acepta que una factura se asigne sola sin avisar (AC-F1)? Default: sí, solo con candidato único y monto exacto; se puede desasignar. | F11 |
-| Q9 | Cómo guarda Atajos un `Dictionary` con `Save File`: ¿JSON?, ¿con qué extensión?, ¿escapa bien un `Content` HTML con comillas y saltos de línea? Además: ¿`Format Date` acepta `SSS`?, y ¿`Save File` corre sin preguntar dentro de la automatización de Wallet? Prueba de 10 minutos con un atajo de prueba. Si el diccionario no sale como JSON, `InboxRecordParser` se ajusta a lo que Atajos sí escribe antes de implementar; si un `Content` no se puede guardar bien, Yappy queda con "Pegar correo" y la bandeja es solo de tarjeta. | F7c |
+| Q9 | **Resuelta en un atajo manual (6/12); falta la automatización de Wallet.** `Save File` con un `Dictionary` escribe JSON compacto en UTF-8, sin BOM, con la extensión del `Subpath`, las claves en cualquier orden, `v` como número y `/` escapada como `\/`. Comillas, saltos de línea y tabuladores de un `Content` HTML salen bien escapados. `Format Date` acepta `SSS` (milisegundos reales). La carpeta queda en `iCloud Drive/Shortcuts/Gastario-Bandeja/`, no en la raíz. `InboxRecordParser` lo lee sin cambios (fixture `Fixtures/Inbox/shortcuts-card.json`). Pendiente: que `Save File` corra sin preguntar dentro de la automatización de Wallet. Pregunta original: cómo guarda Atajos un `Dictionary` con `Save File`: ¿JSON?, ¿con qué extensión?, ¿escapa bien un `Content` HTML con comillas y saltos de línea? Además: ¿`Format Date` acepta `SSS`?, y ¿`Save File` corre sin preguntar dentro de la automatización de Wallet? Prueba de 10 minutos con un atajo de prueba. Si el diccionario no sale como JSON, `InboxRecordParser` se ajusta a lo que Atajos sí escribe antes de implementar; si un `Content` no se puede guardar bien, Yappy queda con "Pegar correo" y la bandeja es solo de tarjeta. | F7c |

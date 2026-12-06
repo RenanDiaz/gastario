@@ -8,6 +8,12 @@ enum Fixture {
         return try String(contentsOf: url, encoding: .utf8)
     }
 
+    /// Bytes de un fixture de `Fixtures/Inbox/`: archivos de la bandeja tal como los escribió Atajos.
+    static func inbox(_ name: String) throws -> Data {
+        guard let base = Bundle.module.resourceURL else { throw FixtureError.missingBundle }
+        return try Data(contentsOf: base.appendingPathComponent("Fixtures/Inbox/\(name)"))
+    }
+
     enum FixtureError: Error { case missingBundle }
 }
 

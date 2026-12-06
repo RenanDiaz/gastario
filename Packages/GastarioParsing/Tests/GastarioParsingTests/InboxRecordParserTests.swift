@@ -101,6 +101,16 @@ struct InboxRecordParserTests {
         #expect(try InboxRecordParser.parse(data).content == content)
     }
 
+    /// Q9: lo que escribió `Save File` con un `Dictionary` en el iPhone (6/12): JSON compacto,
+    /// claves en otro orden, `v` como número, `/` escapada como `\/` y comillas tipográficas.
+    @Test func archivoRealDeAtajos() throws {
+        let record = try InboxRecordParser.parse(try Fixture.inbox("shortcuts-card.json"))
+        #expect(record == InboxRecord(
+            captureID: "20261206-103327-686-4564", kind: .card, capturedAt: panama("2026-12-06T10:33:27-05:00"),
+            merchant: "Café \u{201C}Prueba\u{201D}", amount: "$1.23", cardName: "Prueba",
+            content: "<p class=\"monto\">Pagaste \"$1.23\" a Café Ñandú</p>\nlínea 2\tcon tabulador y espacio duro: a b"))
+    }
+
     @Test func realYappyBodyRoundTrips() throws {
         let body = try Fixture.yappy("sent-with-message.html")
         let data = try JSONSerialization.data(withJSONObject: ["v": 1, "id": "a", "src": "yappy", "content": body])
