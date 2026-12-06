@@ -618,11 +618,12 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
   5. Recuperado o conciliado → el archivo se mueve a `Procesados/YYYY-MM/` (mes en Panamá). No se borra: es una copia independiente del store.
   6. Si no se puede leer y está fuera de la gracia, es **ilegible**: se queda donde está, se cuenta y nunca se borra.
   7. Retención: lo de `Procesados/` con más de 3 meses se borra, igual que la bitácora.
-  - `InboxReport`: recuperados, conciliados, ilegibles (con nombre de archivo), pendientes por la gracia y, si la carpeta no se pudo abrir, el error.
+  - `InboxReport`: recuperados, conciliados, ilegibles (con nombre de archivo), pendientes por la gracia, los que quedaron por el límite, los borrados por la retención y, si la carpeta no se pudo abrir o el store lanzó, el error. Un archivo que el store no pudo guardar se queda para la próxima corrida.
+  - Un archivo que iCloud todavía no bajó (`.<nombre>.json.icloud`) se pide y cuenta como pendiente.
 - **Borrados.** Al borrar desde la app un movimiento con `captureID`, el ID se agrega a una lista en `UserDefaults` del App Group (C4), que se conserva 3 meses. Sin esto, un pago rechazado que se borra antes de que pase la gracia volvería a aparecer.
 - **Cuándo corre.** Al pasar la app a `active` y al final de cada intent, después del respaldo (paso 7). Es la misma razón del respaldo ([`INTENT.md`, Respaldo](INTENT.md#respaldo)): el flujo normal es responder desde la notificación, y la app puede pasar semanas sin abrirse. Corre después de guardar y notificar la captura actual, así que no la retrasa ni la puede hacer fallar. En un intent, `limit` es 20: un atraso grande se termina al abrir la app, sin límite. Una sola corrida a la vez por proceso.
 - **Notificación.** Una por corrida, solo si hubo recuperados. Identificador fijo `inbox-recovered`, que reemplaza el aviso anterior. Título "Revisar movimiento", cuerpo "Recuperé {N} movimiento(s) que no se guardaron a tiempo." Tocarla abre la lista. Los recuperados no traen su propia pregunta: quedan en "Sin nota" (AC-9).
-- **Bitácora.** Evento nuevo `recovered`, con su propio `inv`: `captureID`, `src`, `movementID` y `outcome` (`created`, `duplicate` o `alreadyPresent`). `received` agrega `captureID`. En la [tabla de interpretación](#fase-7a--bitácora-de-captura), un `recovered` con el `captureID` de la captura significa que se recuperó de la bandeja.
+- **Bitácora.** Evento nuevo `recovered`, con su propio `inv`: `captureID`, `src`, `movementID` y `outcome` (`created`, `duplicate`, `alreadyPresent` o `deleted`, si su `captureID` se borró desde la app). Los `rawSaved` y `saved` de una recuperación llevan el mismo `inv`. `received` agrega `captureID`. `CaptureLogReader` separa las recuperaciones (las que tienen `recovered`) de las invocaciones de los intents, así no cuentan como capturas sin terminar; una recuperación que murió antes de su `recovered` sí aparece como invocación sin inicio, y su archivo se reintenta. En la [tabla de interpretación](#fase-7a--bitácora-de-captura), un `recovered` con el `captureID` de la captura significa que se recuperó de la bandeja.
 - **Ajustes → "Bandeja de capturas".**
   - "Elegir carpeta" (`.fileImporter` con `UTType.folder`). El bookmark va en `UserDefaults` del App Group.
   - Muestra la carpeta, la hora de la última corrida, su informe y los ilegibles.
@@ -648,6 +649,7 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
 - `Movement.captureID`; `CaptureService` con `captureID` y su dedup.
 - `CaptureLogEvent`: `recovered` y `captureID`.
 - `LogCardMovementIntent` y `LogYappyEmailIntent`: el parámetro y la corrida al final.
+- `Gastario/Inbox/InboxService.swift`: abre la carpeta, corre la conciliación (una a la vez por proceso), guarda el informe y avisa.
 - `Gastario/Settings/InboxSection.swift`, `Gastario/Movements/PasteYappyView.swift`.
 - `GastarioApp`: la corrida al pasar a `active`. `MovementListView`: "Pegar correo de Yappy" en "+" y registrar el `captureID` al borrar.
 - `docs/shortcuts.md`: los dos atajos con la bandeja y un atajo de prueba que escribe un registro sin llamar a Gastario.

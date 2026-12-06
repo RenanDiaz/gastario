@@ -24,14 +24,14 @@ App iOS que registra cada pago con Apple Pay y cada Yappy, y permite anotar en q
 | 7. Transición | En curso: período en paralelo. Herramienta de comparación lista ([cómo usarla](#transición-fase-7)). Primera comparación (28/10): faltan en Gastario 2 pagos con tarjeta que el CSV viejo sí tiene ([detalle](SPEC.md#fase-7--transición-operativa)). No se puede cerrar hasta investigarlos con la Fase 7a |
 | 7a. Bitácora de captura ([`SPEC.md`](SPEC.md#fase-7a--bitácora-de-captura)) | Implementada; falta verificarla en el iPhone. Bloquea el cierre de la Fase 7 |
 | 7b. Aviso de vencimiento de la firma ([`SPEC.md`](SPEC.md#fase-7b--aviso-de-vencimiento-de-la-firma)) | Implementada (C18). Con la cuenta gratis, Ajustes dice cuándo vence la app, la lista avisa con menos de 48 h y llega una notificación 24 h antes. Falta verificarla en el iPhone |
-| 7c. Bandeja de capturas ([`SPEC.md`](SPEC.md#fase-7c--bandeja-de-capturas)) | Especificada; C20 pendiente de confirmar y bloqueada por Q9. Recupera las capturas que el atajo vio y Gastario no guardó (app vencida, intent que no corrió) |
+| 7c. Bandeja de capturas ([`SPEC.md`](SPEC.md#fase-7c--bandeja-de-capturas)) | Implementada (C20). El atajo deja cada captura en `iCloud Drive/Gastario-Bandeja/` antes de llamar a Gastario, y la app recupera lo que no se guardó (app vencida, intent que no corrió). "Pegar correo de Yappy" en el menú +. Atajos en [`docs/shortcuts.md`](docs/shortcuts.md). Falta: Q9 y las verificaciones 📱 del gate (AC-35 a AC-40) |
 | 8. Tipo y categoría (v2) | Especificada ([`SPEC.md`](SPEC.md#fase-8--tipo-y-categoría)). Sigue después de la Fase 7 o en paralelo |
 | 9. Reglas y sugerencias (v2) | Especificada. Bloqueada por Q6 |
 | 10. Dividir movimientos (v2) | Especificada |
 | S1. Spike: correos de factura | Listo para arrancar: atajo de censo en [`docs/shortcuts.md`](docs/shortcuts.md#diagnóstico-de-facturas-spike-s1-temporal), bitácora en [`docs/spikes/invoice-emails.md`](docs/spikes/invoice-emails.md). En paralelo con la Fase 7 |
 | 11. Facturas por correo (v1.1) | Especificada, sujeta al resultado de S1 |
 
-Cambio propuesto pendiente de confirmar: [C20](SPEC.md#2-cambios-propuestos-a-intentmd) (bandeja de capturas, Fase 7c). Preguntas abiertas ([§5](SPEC.md#5-preguntas-abiertas-bloquean-la-fase-indicada)): Q6 (contrapartes reales de tarjeta, bloquea la Fase 9), Q7 (cuenta de correo de las facturas, bloquea S1), Q8 (asignación automática de facturas, bloquea la Fase 11) y Q9 (cómo guarda Atajos el registro de la bandeja, bloquea la Fase 7c). Detalle de cada fase en el [mapa de fases](SPEC.md#mapa-de-fases).
+Sin cambios propuestos pendientes de confirmar. Preguntas abiertas ([§5](SPEC.md#5-preguntas-abiertas-bloquean-la-fase-indicada)): Q6 (contrapartes reales de tarjeta, bloquea la Fase 9), Q7 (cuenta de correo de las facturas, bloquea S1), Q8 (asignación automática de facturas, bloquea la Fase 11) y Q9 (cómo guarda Atajos el registro de la bandeja, bloquea la Fase 7c). Detalle de cada fase en el [mapa de fases](SPEC.md#mapa-de-fases).
 
 ## Requisitos
 
@@ -109,12 +109,13 @@ gastario/
 │   ├── Notifications/       # notificaciones con respuesta y aviso de vencimiento de la firma
 │   ├── Movements/           # lista, detalle, edición y entrada manual
 │   ├── Export/              # respaldo semanal del CSV en iCloud Drive
+│   ├── Inbox/               # bandeja de capturas: conciliación al abrir y al final de cada intent
 │   ├── Attachments/         # adjuntos: foto, PDF, link y QR
-│   ├── Settings/            # firma, re-parseo, respaldo y bitácora de captura
+│   ├── Settings/            # firma, re-parseo, respaldo, bandeja y bitácora de captura
 │   └── Debug/               # menú Debug: muestras, borrar todo y notificación de prueba (C15)
 ├── Packages/
 │   ├── GastarioParsing/     # parsers puros, solo Foundation, probados también en Linux
-│   └── GastarioCore/        # SwiftData y servicios, solo plataformas Apple; Diagnostics/ es la bitácora de captura; Signing/, el vencimiento de la firma
+│   └── GastarioCore/        # SwiftData y servicios, solo plataformas Apple; Diagnostics/ es la bitácora de captura; Signing/, el vencimiento de la firma; Inbox/, la bandeja de capturas
 ├── Tools/
 │   └── TransitionReport/    # Fase 7: compara el export con los CSVs viejos (Mac y Linux)
 ├── docs/

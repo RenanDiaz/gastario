@@ -4,15 +4,34 @@ Cómo configurar los dos atajos que alimentan Gastario ([`SPEC.md` Fase 2](../SP
 
 > **Transición (2–3 semanas).** Los atajos siguen escribiendo el CSV viejo **en paralelo**. El `Append to Text File` va **antes** de la acción de Gastario: si Gastario falla, el atajo se detiene y la fila del CSV ya quedó escrita ([`INTENT.md`, Respaldo](../INTENT.md#respaldo)). Los Append se quitan en la Fase 7, después de comparar conteos.
 
-Antes de empezar, abre Gastario una vez después de instalarla para que Atajos vea sus acciones.
+> **Bandeja de capturas ([Fase 7c](../SPEC.md#fase-7c--bandeja-de-capturas)).** Cada atajo guarda una copia de la captura en `iCloud Drive/Gastario-Bandeja/` **antes** de `Current Location` y de Gastario, con un `Capture ID` que también le pasa a Gastario. Si Gastario no corre (app vencida) o el atajo se detiene, la app recupera la captura al abrirse. La bandeja es permanente: se queda cuando se retiren los Append.
+
+Antes de empezar, abre Gastario una vez después de instalarla para que Atajos vea sus acciones. Para la bandeja, en Gastario → Ajustes → **Bandeja de capturas** → "Elegir carpeta", elige `iCloud Drive/Gastario-Bandeja` (créala desde Archivos si no existe).
 
 ## Tarjeta (Apple Pay)
 
 Automatización personal **Transaction** (Wallet): *When Any Card is tapped*, ejecutar inmediatamente, sin confirmar.
 
 ```
+Format Date      Current Date, Custom: yyyyMMdd-HHmmss-SSS
+Random Number    entre 1000 y 9999
+Text             [Formatted Date]-[Random Number]          → renombrar: Capture ID
+Format Date      Current Date, ISO 8601, con hora           → renombrar: Fecha ISO
+Dictionary
+    v        Number  1
+    id       Text    Capture ID
+    src      Text    card
+    at       Text    Fecha ISO
+    merchant Text    Merchant (de la transacción)
+    amount   Text    Amount
+    card     Text    Card or Pass
+Save File        Dictionary
+    Ask Where to Save           apagado
+    Destino                     iCloud Drive
+    Subpath                     Gastario-Bandeja/card-[Capture ID].json
+    Overwrite If File Exists    apagado
 Current Location
-Append to Text File          ← la acción actual del CSV viejo, sin cambios
+Append to Text File          ← la acción actual del CSV viejo, solo mientras dure la Fase 7
 Log Card Transaction
     Merchant     → Merchant (de la transacción)
     Amount       → Amount
@@ -20,7 +39,11 @@ Log Card Transaction
     City         → City (de Current Location)
     Latitude     → Latitude
     Longitude    → Longitude
+    Capture ID   → Capture ID
 ```
+
+- **El `Save File` va antes de `Current Location`.** Si la ubicación falla y detiene el atajo, o si Gastario no abre, la captura ya quedó en la bandeja.
+- El mismo `Capture ID` va en el nombre del archivo, en el diccionario y en Gastario: así la app sabe que ese archivo ya está guardado y no lo duplica.
 
 - Si no hay ubicación, deja City, Latitude y Longitude vacíos: el movimiento se guarda igual (AC-10).
 - El trigger corre con el **tap**, no con la aprobación: un pago rechazado también crea un movimiento y se borra a mano.
@@ -32,12 +55,26 @@ Automatización personal **Email**: *When I get an email* **sin filtro de remite
 ```
 Repeat with each item in Email
     If Repeat Item → Sender is notificaciones@yappy.com.pa
-        Append to Text File      ← la acción actual del CSV viejo, sin cambios
+        Format Date      Current Date, Custom: yyyyMMdd-HHmmss-SSS
+        Random Number    entre 1000 y 9999
+        Text             [Formatted Date]-[Random Number]  → renombrar: Capture ID
+        Format Date      Current Date, ISO 8601, con hora   → renombrar: Fecha ISO
+        Dictionary
+            v        Number  1
+            id       Text    Capture ID
+            src      Text    yappy
+            at       Text    Fecha ISO
+            content  Text    Repeat Item → Content
+        Save File        Dictionary → Gastario-Bandeja/yappy-[Capture ID].json (como en tarjeta)
+        Append to Text File      ← la acción actual del CSV viejo, solo mientras dure la Fase 7
         Log Yappy Email
-            Content → Repeat Item → Content
+            Content    → Repeat Item → Content
+            Capture ID → Capture ID
     End If
 End Repeat
 ```
+
+- El `Capture ID` se calcula **dentro** del `Repeat`: dos Yappy del mismo lote llevan IDs distintos.
 
 - **El `If` es el único filtro.** `Email` trae **todos** los correos que llegaron en ese lote. Visto en dispositivo:
   - Con el filtro de remitente en el trigger, si el **primer** correo del lote no es de Yappy el atajo no corre y el Yappy que viene después se pierde. Por eso el trigger no filtra.
@@ -55,6 +92,22 @@ End Repeat
 3. En Atajos, corre la automatización de correo a mano dos veces sobre el mismo correo: un solo movimiento.
 4. El CSV viejo tiene las filas nuevas.
 5. Cierra Gastario desde el switcher y repite 1: el intent corre igual con la app terminada.
+
+## Prueba de la bandeja (Fase 7c)
+
+Dos atajos manuales que escriben en la bandeja **sin llamar a Gastario**: simulan una captura que Gastario no alcanzó a guardar (AC-35, AC-37, AC-38). No se dejan en ninguna automatización.
+
+**"Prueba bandeja tarjeta":** los pasos de la tarjeta hasta el `Save File`, con valores fijos en lugar de los de Wallet (`merchant` = `Prueba bandeja`, `amount` = `$1.23`, `card` = `Prueba`). Nada después del `Save File`.
+
+**"Prueba bandeja Yappy":** `Get Clipboard` y los pasos del Yappy hasta el `Save File`, con `content` = `Clipboard`. Antes de correrlo, en Mail abre un correo de Yappy, selecciona todo el texto y cópialo.
+
+Para probar:
+1. Corre el atajo. En Archivos, el archivo está en `Gastario-Bandeja/`.
+2. Espera 10 minutos (la gracia) y abre Gastario: aparece el movimiento, en "Sin nota", y llega "Recuperé 1 movimiento…". El archivo pasó a `Procesados/<año-mes>/`.
+3. Dos compras iguales (AC-37): corre el de tarjeta dos veces → dos movimientos.
+4. Yappy (AC-38): una vez con un Yappy que no está en Gastario (se recupera con todos sus campos) y otra con uno que ya está (no se duplica).
+
+En Ajustes → Bandeja de capturas se ve la última revisión; "Revisar ahora" la corre sin esperar a reabrir la app (la gracia sigue).
 
 ## Diagnóstico de facturas (spike S1, temporal)
 
