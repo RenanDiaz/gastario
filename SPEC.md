@@ -34,7 +34,7 @@ Huecos encontrados al convertir el intent en fases. Cada uno tiene una decisión
 | C17 | **Confirmado e incorporado a `INTENT.md`.** En la Fase 7 aparecieron pagos que el atajo le pasó a Gastario (la fila está en el CSV viejo) y que no están en el store. `INTENT.md` no pide ningún rastro fuera de SwiftData, así que no hay forma de saber si el intent no corrió, si murió antes de guardar o si el movimiento se borró después. | Bitácora de captura: un archivo JSON Lines en el App Group, escrito sin SwiftData, con una línea por paso de cada invocación de los intents y por cada borrado desde la UI. Se ve y se comparte desde Ajustes. Detalle en la [Fase 7a](#fase-7a--bitácora-de-captura). | 7a |
 | C18 | **Confirmado e incorporado a `INTENT.md`.** Con la cuenta gratis (Personal Team) el perfil de aprovisionamiento vence a los 7 días. Vencido, iOS no abre la app ni para correr los intents: el atajo de tarjeta escribe el Append del CSV viejo y falla al llamar a Gastario. Así se perdió M/S Betty el 22/10 ([Fase 7](#fase-7--transición-operativa)). `INTENT.md` no prevé ningún aviso, y la bitácora (C17) no lo ve porque el proceso ni arranca. Viola el principio 1 sin dejar rastro. | Leer `ExpirationDate` de `embedded.mobileprovision` dentro del bundle. Ajustes muestra "La app vence el …", en rojo con menos de 48 h, y con menos de 48 h la lista también muestra un aviso arriba. Notificación local 24 h antes, reprogramada cada vez que se abre la app. Sin ese archivo (App Store, TestFlight, simulador) no se muestra ni se programa nada. Detalle en la [Fase 7b](#fase-7b--aviso-de-vencimiento-de-la-firma). | 7b |
 | C19 | **Confirmado e incorporado a `INTENT.md`.** La lista ya es larga y `INTENT.md` solo pide los filtros "Sin nota" y "Requiere revisión": no hay forma de encontrar un movimiento por comercio, nota o monto, ni de ver un período. El resumen está fijo al mes en curso (C9). | Búsqueda en la lista (contraparte, nota, mensaje de Yappy, tarjeta, ciudad y monto) y filtro de período (Todo, Este mes, Mes anterior, Rango). Se combinan con el filtro segmentado. El resumen sigue al período; la búsqueda no lo cambia, pero muestra sus propios totales. Nada se guarda entre lanzamientos. Detalle en la [Fase 4a](#fase-4a--búsqueda-y-período). | 4a |
-| C20 | Una captura que el atajo vio pero Gastario no guardó se pierde sin remedio: app vencida (M/S Betty, 22/10; C18 solo avisa), intent que no se invocó o proceso que murió antes del primer guardado (C17 lo diagnostica, no lo recupera), o `Current Location` que detiene el atajo (Rey David, 25/10). Hoy el único respaldo es el `Append` del CSV viejo, que la Fase 7 retira, y su formato solo se importa en v1.1. Atajos no tiene manejo de errores: no se puede "guardar solo si falla". | Bandeja de capturas permanente: el atajo guarda cada captura como archivo JSON en una carpeta de iCloud Drive, **antes** de `Current Location` y de Gastario, con un `captureID` que también recibe el intent. Gastario concilia la carpeta al abrirse y al final de cada intent, y recupera con `CaptureService` lo que no está en el store. `Movement.captureID`, con dedup por él. "Pegar correo de Yappy" para lo perdido antes. Al confirmar, `INTENT.md` cambia en Shortcuts resultantes, parámetros y orden de los intents (un paso 7), Respaldo (la bandeja reemplaza el `Append` al final de la transición) y Ajustes. Detalle en la [Fase 7c](#fase-7c--bandeja-de-capturas). | 7c |
+| C20 | **Confirmado e incorporado a `INTENT.md`.** Una captura que el atajo vio pero Gastario no guardó se pierde sin remedio: app vencida (M/S Betty, 22/10; C18 solo avisa), intent que no se invocó o proceso que murió antes del primer guardado (C17 lo diagnostica, no lo recupera), o `Current Location` que detiene el atajo (Rey David, 25/10). Hoy el único respaldo es el `Append` del CSV viejo, que la Fase 7 retira, y su formato solo se importa en v1.1. Atajos no tiene manejo de errores: no se puede "guardar solo si falla". | Bandeja de capturas permanente: el atajo guarda cada captura como archivo JSON en una carpeta de iCloud Drive, **antes** de `Current Location` y de Gastario, con un `captureID` que también recibe el intent. Gastario concilia la carpeta al abrirse y al final de cada intent, y recupera con `CaptureService` lo que no está en el store. `Movement.captureID`, con dedup por él. "Pegar correo de Yappy" para lo perdido antes. Al confirmar, `INTENT.md` cambia en Shortcuts resultantes, parámetros y orden de los intents (un paso 7), Respaldo (la bandeja reemplaza el `Append` al final de la transición) y Ajustes. Detalle en la [Fase 7c](#fase-7c--bandeja-de-capturas). | 7c |
 | C11 | Un pago de la cuenta personal al propio negocio llega dos veces con la misma `confirmation`; deduplicar solo por `confirmation` pierde uno. | **Confirmado e incorporado a `INTENT.md`.** Clave de deduplicación = `confirmation` + `direction`. | 2 |
 
 ## 3. Arquitectura y convenciones (aplican a todas las fases)
@@ -90,7 +90,7 @@ Por qué dos paquetes y no uno: un agente que corre en la nube (Linux) puede des
 | 7 | Transición | Shortcuts viejos retirados con evidencia | — | 3 + 2–3 semanas |
 | 7a | Bitácora de captura | Una captura perdida dice en qué paso murió o si se borró | — | 2 |
 | 7b | Aviso de vencimiento de la firma | Ajustes dice cuándo vence la app; con menos de 48 h la lista avisa, y llega una notificación 24 h antes | — | 3 |
-| 7c | Bandeja de capturas | Un pago hecho con la app vencida aparece al reinstalarla | — (propuestos AC-35…40) | 2, 7a |
+| 7c | Bandeja de capturas | Un pago hecho con la app vencida aparece al reinstalarla | 35, 36, 37, 38, 39, 40 | 2, 7a |
 | 8 | Tipo y categoría (v2) | Clasifico a mano; resumen y CSV respetan el `kind` | 22, 23, 24, 25, 31 (parcial) | 4, 5 |
 | 9 | Reglas y sugerencias (v2) | La segunda compra en un comercio se clasifica con un toque desde la notificación | 26, 27, 28 | 3, 8 |
 | 10 | Dividir movimientos (v2) | Un movimiento repartido en partes con su propia clasificación | 25, 29, 30, 31 | 8 |
@@ -668,7 +668,7 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
   - `CaptureService` con un `captureID` repetido → `.duplicate`, sin insertar, `note` intacta, notifier sin llamar.
   - El parámetro `captureID` en `nil` → captura igual que hoy.
 
-**Criterios de aceptación propuestos** (se agregan a `INTENT.md` al confirmar C20).
+**Criterios de aceptación** (`INTENT.md`, AC-35 a AC-40).
 - **AC-35. App vencida.** Pago con Apple Pay con la app vencida → al reinstalarla y abrirla, el movimiento está en la lista con monto, comercio y tarjeta, sin ubicación y en "Sin nota", y llega "Recuperé 1 movimiento…".
 - **AC-36. Sin duplicados.** Una captura normal deja su archivo en la bandeja → la conciliación no crea otro movimiento y el archivo pasa a `Procesados/`.
 - **AC-37. Dos compras iguales.** Dos compras iguales seguidas que no llegaron a Gastario → se recuperan dos movimientos.
@@ -966,6 +966,12 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
 | 32 | Buscar | F4a | F4a |
 | 33 | Buscar por monto | F4a | F4a |
 | 34 | Período | F4a | F4a |
+| 35 | App vencida | F7c | F7c |
+| 36 | Sin duplicados | F7c | F7c |
+| 37 | Dos compras iguales | F7c | F7c |
+| 38 | Yappy perdido | F7c | F7c |
+| 39 | Pegar correo | — | F7c |
+| 40 | Lo borrado no vuelve | F7c | F7c |
 
 ## 5. Preguntas abiertas (bloquean la fase indicada)
 
