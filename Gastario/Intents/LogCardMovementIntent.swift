@@ -17,6 +17,9 @@ struct LogCardMovementIntent: AppIntent {
     @Parameter(title: "City") var city: String?
     @Parameter(title: "Latitude") var latitude: Double?
     @Parameter(title: "Longitude") var longitude: Double?
+    /// ID de la captura en la bandeja (Fase 7c). Sin él, la captura funciona igual, solo que sin
+    /// conciliación.
+    @Parameter(title: "Capture ID") var captureID: String?
 
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -26,7 +29,7 @@ struct LogCardMovementIntent: AppIntent {
         let invocation = UUID()
         log.record(.receivedCard(invocation, inputs: CardParams(
             merchant: merchant, amount: amount, cardName: cardName,
-            city: city, latitude: latitude, longitude: longitude)))
+            city: city, latitude: latitude, longitude: longitude), captureID: captureID))
 
         let inputs = CardRawInputs(
             merchant: merchant ?? "", amount: amount ?? "", cardName: cardName ?? "",
@@ -35,13 +38,15 @@ struct LogCardMovementIntent: AppIntent {
             // Solo lanza si el store no responde: un fallo de parseo se guarda igual (principio 1).
             let outcome = try await SharedModelContainer
                 .captureService(observer: CaptureLogObserver(log: log, invocation: invocation))
-                .captureCard(inputs)
+                .captureCard(inputs, captureID: captureID)
             Logger.app.info("Tarjeta capturada: \(String(describing: outcome), privacy: .public)")
         } catch {
             log.record(.error(invocation, error))
             throw error
         }
         log.record(.done(invocation))
+        // 7. Bandeja de capturas, con límite: un atraso grande se termina al abrir la app.
+        await InboxService.shared.run(limit: 20)
         return .result()
     }
 }

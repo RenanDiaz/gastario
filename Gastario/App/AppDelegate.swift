@@ -38,11 +38,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping @Sendable () -> Void
     ) {
-        let movementID = UUID(uuidString: response.notification.request.identifier)
+        let identifier = response.notification.request.identifier
+        let movementID = UUID(uuidString: identifier)
         let action = response.actionIdentifier
         let text = (response as? UNTextInputNotificationResponse)?.userText
         Task { @MainActor in
             defer { completionHandler() }
+            if identifier == NotificationIDs.inboxRecovered, action == UNNotificationDefaultActionIdentifier {
+                NotificationRouter.shared.showList = true
+                return
+            }
             guard let movementID else { return }
             switch action {
             case NotificationIDs.replyAction:

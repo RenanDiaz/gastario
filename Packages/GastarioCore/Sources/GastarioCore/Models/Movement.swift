@@ -28,6 +28,10 @@ public final class Movement {
     public var longitude: Double?
     public var rawContent: String?
     public var rawInputs: String?
+    /// ID que el atajo le da a la captura y que también va en su archivo de la bandeja (SPEC
+    /// Fase 7c, C20). Clave de deduplicación entre el intent y la conciliación. Sin `.unique`,
+    /// por la misma razón que `confirmation`.
+    public var captureID: String?
     public var parseStatusRaw: String
     public var parseIssuesRaw: [String]
     public var editedFieldsRaw: [String]

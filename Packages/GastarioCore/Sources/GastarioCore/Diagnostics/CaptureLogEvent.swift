@@ -5,6 +5,21 @@ import Foundation
 public struct CaptureLogEvent: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Sendable {
         case process, received, rawSaved, saved, error, done, deleted
+        /// Una captura de la bandeja que la conciliación encontró (Fase 7c). Lleva su propio `inv`.
+        case recovered
+    }
+
+    /// Qué hizo la conciliación con un archivo de la bandeja (Fase 7c).
+    public enum RecoveryOutcome: String, Codable, Sendable {
+        /// No estaba en el store: se creó el movimiento.
+        case created
+        /// `CaptureService` lo dio por duplicado (Yappy por confirmación + dirección, o el
+        /// intent lo guardó mientras tanto).
+        case duplicate
+        /// Ya había un movimiento con ese `captureID`.
+        case alreadyPresent
+        /// Su `captureID` se borró desde la app: no se recupera.
+        case deleted
     }
 
     /// De dónde salió un borrado.
@@ -16,8 +31,11 @@ public struct CaptureLogEvent: Codable, Equatable, Sendable {
     public var t: Date
     public var pid: Int32
     public var ev: Kind
-    /// Invocación de un intent. No lo llevan `process` ni `deleted`.
+    /// Invocación de un intent, o de la recuperación de un archivo de la bandeja. No lo llevan
+    /// `process` ni `deleted`.
     public var inv: UUID?
+    /// ID de la captura que puso el atajo (Fase 7c). Lo llevan `received` y `recovered`.
+    public var captureID: String?
 
     // process
     public var version: String?
@@ -29,10 +47,10 @@ public struct CaptureLogEvent: Codable, Equatable, Sendable {
     public var contentLength: Int?
     public var contentSHA256: String?
 
-    // rawSaved, saved, deleted
+    // rawSaved, saved, deleted, recovered
     public var movementID: UUID?
 
-    // saved
+    // saved, recovered
     public var outcome: String?
     public var existing: UUID?
     public var parseStatus: String?
@@ -103,17 +121,21 @@ extension CaptureLogEvent {
         return event
     }
 
-    public static func receivedCard(_ inv: UUID, inputs: CardParams) -> Self {
+    public static func receivedCard(_ inv: UUID, inputs: CardParams, captureID: String? = nil) -> Self {
         var event = Self(ev: .received, inv: inv)
         event.src = Source.card.rawValue
         event.inputs = inputs
+        event.captureID = captureID
         return event
     }
 
     /// Solo largo y hash: el correo sigue en Mail y el cuerpo crudo ya va al store.
-    public static func receivedYappy(_ inv: UUID, contentLength: Int, contentSHA256: String) -> Self {
+    public static func receivedYappy(
+        _ inv: UUID, contentLength: Int, contentSHA256: String, captureID: String? = nil
+    ) -> Self {
         var event = Self(ev: .received, inv: inv)
         event.src = Source.yappy.rawValue
+        event.captureID = captureID
         event.contentLength = contentLength
         event.contentSHA256 = contentSHA256
         return event
@@ -151,6 +173,19 @@ extension CaptureLogEvent {
 
     public static func done(_ inv: UUID) -> Self {
         Self(ev: .done, inv: inv)
+    }
+
+    /// `movementID`: el creado, el duplicado existente o el que ya tenía el `captureID`; `nil` si
+    /// se borró.
+    public static func recovered(
+        _ inv: UUID, captureID: String, src: Source, movementID: UUID?, outcome: RecoveryOutcome
+    ) -> Self {
+        var event = Self(ev: .recovered, inv: inv)
+        event.captureID = captureID
+        event.src = src.rawValue
+        event.movementID = movementID
+        event.outcome = outcome.rawValue
+        return event
     }
 }
 

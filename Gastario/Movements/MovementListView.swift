@@ -4,7 +4,7 @@ import SwiftUI
 import UserNotifications
 
 /// Lista agrupada por día en Panamá, con resumen del mes, filtros, entrada manual y borrado
-/// (SPEC Fase 4), más búsqueda y período (Fase 4a).
+/// (SPEC Fase 4), más búsqueda y período (Fase 4a) y "Pegar correo de Yappy" (Fase 7c).
 struct MovementListView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \Movement.occurredAt, order: .reverse) private var movements: [Movement]
@@ -14,6 +14,7 @@ struct MovementListView: View {
     @State private var period: DatePeriod = .all
     @State private var showingRangeSheet = false
     @State private var showingManualEntry = false
+    @State private var showingPasteYappy = false
     @State private var showingSettings = false
     @State private var pendingDeletion: Movement?
     @State private var path: [Movement] = []
@@ -92,11 +93,17 @@ struct MovementListView: View {
                     periodMenu
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Agregar", systemImage: "plus") { showingManualEntry = true }
+                    Menu("Agregar", systemImage: "plus") {
+                        Button("Nuevo movimiento", systemImage: "square.and.pencil") { showingManualEntry = true }
+                        Button("Pegar correo de Yappy", systemImage: "doc.on.clipboard") { showingPasteYappy = true }
+                    }
                 }
             }
             .sheet(isPresented: $showingManualEntry) {
                 ManualEntryView()
+            }
+            .sheet(isPresented: $showingPasteYappy) {
+                PasteYappyView()
             }
             .sheet(isPresented: $showingSettings) {
                 SettingsView()
@@ -118,6 +125,23 @@ struct MovementListView: View {
             }
         }
         .task(id: router.movementToOpen) { openFromNotification() }
+        .task(id: router.showList) { showListFromNotification() }
+    }
+
+    /// Aviso de recuperados de la bandeja (Fase 7c): vuelve a la lista, cerrando lo que esté
+    /// abierto. Los recuperados están en "Sin nota".
+    private func showListFromNotification() {
+        guard router.showList else { return }
+        router.showList = false
+        closeOverlays()
+        path = []
+    }
+
+    private func closeOverlays() {
+        showingManualEntry = false
+        showingPasteYappy = false
+        showingSettings = false
+        pendingDeletion = nil
     }
 
     /// C15: reemplaza la navegación por el detalle del movimiento tocado y cierra lo que esté
@@ -128,9 +152,7 @@ struct MovementListView: View {
         var descriptor = FetchDescriptor<Movement>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         guard let movement = try? context.fetch(descriptor).first else { return }
-        showingManualEntry = false
-        showingSettings = false
-        pendingDeletion = nil
+        closeOverlays()
         router.noteToEdit = movement.id
         path = [movement]
     }
@@ -192,6 +214,10 @@ struct MovementListView: View {
         let id = movement.id.uuidString
         // Bitácora (Fase 7a): distingue "lo borré" de "se perdió".
         SharedCaptureLog.log.record(.deleted(movement, from: .list))
+        // Fase 7c (AC-40): que la conciliación no lo recupere de la bandeja.
+        if let captureID = movement.captureID {
+            InboxService.shared.state.recordDeletion(captureID: captureID)
+        }
         context.delete(movement)
         try? context.save()
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [id])

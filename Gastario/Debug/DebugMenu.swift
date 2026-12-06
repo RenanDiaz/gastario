@@ -60,6 +60,9 @@ struct DebugMenu: View {
         let movements = (try? context.fetch(FetchDescriptor<Movement>())) ?? []
         for movement in movements {
             SharedCaptureLog.log.record(.deleted(movement, from: .debug))
+            if let captureID = movement.captureID {
+                InboxService.shared.state.recordDeletion(captureID: captureID)
+            }
             context.delete(movement)
         }
         save()
