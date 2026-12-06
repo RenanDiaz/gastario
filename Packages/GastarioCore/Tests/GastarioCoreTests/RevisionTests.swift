@@ -145,6 +145,23 @@ struct MovementEditorTests {
         #expect(movement.notedAt == nil)
     }
 
+    /// Campo de nota del detalle: solo agrega, nunca pisa ni guarda vacío.
+    @Test func agregarNotaSoloSiNoHay() {
+        let movement = Movement(source: .card, direction: .outflow, amount: 1, occurredAt: date)
+        #expect(!MovementEditor.addNote("  \n ", to: movement, at: date))
+        #expect(movement.note == nil)
+        #expect(movement.notedAt == nil)
+
+        #expect(MovementEditor.addNote("  Almuerzo \n", to: movement, at: date))
+        #expect(movement.note == "Almuerzo")
+        #expect(movement.notedAt == date)
+
+        // Una nota que ya existe (p. ej. respondida desde la notificación) no se pisa.
+        #expect(!MovementEditor.addNote("Otra cosa", to: movement, at: date.addingTimeInterval(60)))
+        #expect(movement.note == "Almuerzo")
+        #expect(movement.notedAt == date)
+    }
+
     /// AC-14.
     @Test func entradaManual() {
         let movement = Movement.manual(

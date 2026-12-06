@@ -3,7 +3,8 @@ import SwiftData
 import SwiftUI
 import UIKit
 
-/// Detalle con edición, re-parseo y cuerpo crudo (SPEC Fase 4).
+/// Detalle con edición, re-parseo y cuerpo crudo (SPEC Fase 4). Sin nota, la sección "Nota" es
+/// un campo para escribirla ahí mismo; con nota, se cambia con "Editar".
 struct MovementDetailView: View {
     @Environment(\.modelContext) private var context
     let movement: Movement
@@ -12,6 +13,8 @@ struct MovementDetailView: View {
     @State private var attachmentFlow = AttachmentFlow()
     @State private var copiedAt: Date?
     @State private var focusNote = false
+    @State private var noteDraft = ""
+    @FocusState private var noteFieldFocused: Bool
     private let router = NotificationRouter.shared
 
     var body: some View {
@@ -56,10 +59,18 @@ struct MovementDetailView: View {
             }
 
             Section("Nota") {
-                Text(movement.note ?? "Sin nota")
-                    .foregroundStyle(movement.hasNote ? .primary : .secondary)
-                if let notedAt = movement.notedAt {
-                    LabeledContent("Anotada", value: MovementPresentation.timestampText(notedAt))
+                if movement.hasNote {
+                    Text(movement.note ?? "")
+                    if let notedAt = movement.notedAt {
+                        LabeledContent("Anotada", value: MovementPresentation.timestampText(notedAt))
+                    }
+                } else {
+                    // Se guarda al tocar "Listo", al salir del campo o al salir del detalle.
+                    TextField("¿En qué fue?", text: $noteDraft, axis: .vertical)
+                        .focused($noteFieldFocused)
+                        .onChange(of: noteFieldFocused) { _, focused in
+                            if !focused { commitNote() }
+                        }
                 }
             }
 
@@ -110,8 +121,20 @@ struct MovementDetailView: View {
         .navigationTitle(movement.counterparty ?? "Movimiento")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Button("Editar") { editing = true }
+            ToolbarItem {
+                Button("Editar") {
+                    commitNote()
+                    editing = true
+                }
+            }
+            ToolbarItemGroup(placement: .keyboard) {
+                if noteFieldFocused {
+                    Spacer()
+                    Button("Listo") { noteFieldFocused = false }
+                }
+            }
         }
+        .onDisappear { commitNote() }
         .sheet(isPresented: $editing, onDismiss: { focusNote = false }) {
             EditMovementView(movement: movement, focusNote: focusNote)
         }
@@ -120,6 +143,7 @@ struct MovementDetailView: View {
             router.noteToEdit = nil
             // Presentar la hoja a mitad del push puede fallar en silencio: se espera a que termine.
             guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+            commitNote()
             focusNote = true
             editing = true
         }
@@ -154,6 +178,15 @@ struct MovementDetailView: View {
             URLQueryItem(name: "q", value: movement.counterparty ?? "Pago"),
         ]
         return components?.url
+    }
+
+    /// Guarda lo escrito en el campo de nota con `MovementEditor.addNote`, que no pisa una nota
+    /// que ya exista. Va antes de abrir la hoja "Editar", para que la hoja lo traiga.
+    private func commitNote() {
+        if MovementEditor.addNote(noteDraft, to: movement) {
+            try? context.save()
+        }
+        if movement.hasNote { noteDraft = "" }
     }
 
     /// Funciona en cualquier estado y respeta `editedFields` (`INTENT.md`, Re-parseo).

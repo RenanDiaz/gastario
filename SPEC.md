@@ -261,7 +261,7 @@ Los cuerpos deben ser **reales**, copiados desde Mail (seleccionar todo el cuerp
   - Sección **Cuerpo crudo** para Yappy, con botón "Copiar" (para alimentar fixtures). Para tarjeta, `rawInputs` formateado. **Adelantado:** una versión de solo lectura (campos, hora de captura con segundos y cuerpo crudo) entró después de la Fase 2 para diagnosticar capturas reales; la Fase 4 la vuelve editable.
   - Edición en una hoja ("Editar") que solo aplica los campos que cambiaron, vía `GastarioCore/Editing/MovementEditor`. Montos con el mismo `AmountParser` de la captura.
   - Edición de `amount`, `counterparty`, `occurredAt`. Cada edición agrega el campo a `editedFields` y quita su `ParseIssue`. Si `parseIssues` queda vacío y el estado era `partial` → `ok`. Un `failed` **no** cambia por edición: solo por re-parseo (su crudo no se entendió; editar a mano no lo valida).
-  - `note` editable; al guardar asigna `notedAt` si estaba vacío.
+  - `note` editable; al guardar asigna `notedAt` si estaba vacío. **Agregado después:** sin nota, la sección "Nota" del detalle es un campo "¿En qué fue?" para escribirla ahí mismo, sin abrir la hoja. Se guarda al tocar "Listo" sobre el teclado, al salir del campo, al salir del detalle o antes de abrir "Editar", vía `MovementEditor.addNote`, que nunca pisa una nota que ya exista (p. ej. respondida desde la notificación con el detalle abierto). Con nota, se ve como texto y se cambia con "Editar". Tocar la notificación sigue abriendo la hoja con el cursor en la nota (C15).
   - Botón "Re-parsear" en `card`/`yappy`.
 - `GastarioCore/Reparse/ReparseService`:
   - `reparse(_ movement:)`: vuelve a correr el parser sobre `rawInputs`/`rawContent`, escribe solo los campos **no** incluidos en `editedFields`, recalcula `parseStatus` y `parseIssues` (un campo editado nunca cuenta como issue). No toca `note`, `notedAt`, `attachments`. Ignora `manual`.
@@ -275,12 +275,14 @@ Los cuerpos deben ser **reales**, copiados desde Mail (seleccionar todo el cuerp
 - `ReparseService`: crudo bueno + campos corruptos → restaura, conserva `note`, `attachments` y `editedFields`. (AC-17, AC-18)
 - `reparseAll` ignora `ok` y `manual`.
 - Resolución `partial → ok` al editar el último campo faltante; `failed` no cambia por edición. (AC-13)
+- `MovementEditor.addNote`: guarda solo si no hay nota y el texto no está vacío; no pisa una nota existente.
 - Resumen mensual con movimientos en el límite de mes en `America/Panama` (23:30 del día 30 en UTC cae en el mes siguiente; en Panamá no).
 
 **Gate de salida.**
 - [ ] Tests verdes.
 - [ ] 📱 AC-9: borrar una notificación sin responder → el movimiento está en "Sin nota".
 - [ ] 📱 AC-13, AC-14, AC-18 en dispositivo.
+- [ ] 📱 Nota desde el detalle: en un movimiento sin nota, escribirla en el campo y tocar "Listo" → queda guardada, el campo pasa a texto con "Anotada" y el movimiento sale de "Sin nota". Escribirla y volver a la lista sin tocar "Listo" también la guarda.
 - [ ] 📱 AC-15 parcial: borrar un movimiento desaparece de la lista (adjuntos reales se verifican en Fase 6).
 - [x] Fixtures de Fase 1 comparados con el cuerpo crudo real capturado; reemplazados si difieren. ("Pagaste" real coincide con el fixture de Mail; agregado como `paid-merchant-content.txt`.)
 

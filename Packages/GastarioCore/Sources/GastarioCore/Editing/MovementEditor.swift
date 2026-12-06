@@ -42,6 +42,18 @@ public enum MovementEditor {
         }
     }
 
+    /// Nota escrita en el campo del detalle, que solo aparece mientras el movimiento no tiene nota.
+    /// Nunca pisa una nota que ya exista (puede haber llegado por la notificación mientras el
+    /// detalle estaba abierto) e ignora un texto vacío. `true` si la guardó; guardar el contexto
+    /// le toca a quien llama.
+    @discardableResult
+    public static func addNote(_ note: String, to movement: Movement, at date: Date = .now) -> Bool {
+        guard !movement.hasNote,
+              !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        setNote(note, on: movement, at: date)
+        return true
+    }
+
     private static func markEdited(_ field: EditableField, resolving issue: ParseIssue, on movement: Movement) {
         movement.editedFields.insert(field)
         var issues = movement.parseIssues
