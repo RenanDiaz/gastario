@@ -640,7 +640,7 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
 
 **Fuera de alcance.**
 - Importar los CSVs viejos (sigue en v1.1). Lo perdido antes de esta fase se agrega con "+" o, si es Yappy, con "Pegar correo de Yappy".
-- Recuperar la ubicación de una captura recuperada.
+- Recuperar la ubicación de una captura recuperada. Candidato, por probar ("prueba C"): un segundo `Save File` justo después de `Current Location` que reescribe el mismo archivo con `city`, `latitude` y `longitude`; si `Current Location` falla, queda el primero. Se decide después de ver `Save File` dentro de la automatización de Wallet.
 - Leer Mail desde Gastario.
 
 **Entregables.**
