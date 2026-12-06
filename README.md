@@ -16,7 +16,7 @@ App iOS que registra cada pago con Apple Pay y cada Yappy, y permite anotar en q
 | 0. Fundación | Cerrada |
 | 1. Parsers | Cerrada |
 | 2. Captura ([`docs/shortcuts.md`](docs/shortcuts.md)) | Implementada. 📱 Verificado: una compra con Apple Pay quedó guardada con monto, comercio, tarjeta y ubicación. Faltan el resto de las verificaciones 📱 del gate |
-| 3. Notificaciones | Implementada. 📱 Verificado: AC-8 (responder con la app cerrada guarda la nota). Falta: AC-1 con un pago, AC-7/12, que un duplicado no notifique y tocar la notificación: abre el detalle y la hoja "Editar", pero el cursor no queda en la nota (C15) |
+| 3. Notificaciones | Implementada. 📱 Verificado: AC-8 (responder con la app cerrada guarda la nota). Falta: AC-1 con un pago, AC-7/12, que un duplicado no notifique y tocar la notificación (C15): abría la hoja "Editar" sin el cursor en la nota; corregido, pendiente de verificar en el iPhone |
 | 4. Revisión y edición | Implementada. Fixtures comparados con un cuerpo crudo real. Sin nota, el detalle tiene un campo para escribirla sin abrir "Editar" ([`SPEC.md`](SPEC.md#fase-4--revisión-y-edición)). 📱 Verificado: borrar y la nota desde el detalle. Falta: AC-9, AC-13, AC-14, AC-18 |
 | 4a. Búsqueda y período ([`SPEC.md`](SPEC.md#fase-4a--búsqueda-y-período)) | Implementada (C19). Buscar por comercio, nota o monto, y filtrar por mes o rango; el resumen sigue al período. Falta: job `macos` de CI y AC-32, AC-33 y AC-34 en el iPhone |
 | 5. Exportar y respaldo (iCloud Drive) | Implementada. 📱 Verificado: AC-11 ("Exportar ahora" abre en Numbers). Falta: AC-21 (auto-export, requiere cuenta pagada) y export fallido |

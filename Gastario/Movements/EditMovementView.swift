@@ -51,7 +51,12 @@ struct EditMovementView: View {
                         .focused($noteFocused)
                 }
             }
-            .onAppear { noteFocused = focusNote }
+            .task {
+                // El foco que se pone mientras la hoja sube se pierde: probado en el iPhone,
+                // con `onAppear` el cursor no quedaba en la nota. Se espera a que termine.
+                guard focusNote, (try? await Task.sleep(for: .milliseconds(600))) != nil else { return }
+                noteFocused = true
+            }
             .navigationTitle("Editar")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
