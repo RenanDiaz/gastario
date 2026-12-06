@@ -130,7 +130,9 @@ public final class InboxReconciler {
         let outcome = switch record.kind {
         case .card:
             try await service.captureCard(
-                CardRawInputs(merchant: record.merchant, amount: record.amount, cardName: record.cardName),
+                CardRawInputs(
+                    merchant: record.merchant, amount: record.amount, cardName: record.cardName,
+                    city: record.city, latitude: record.latitude, longitude: record.longitude),
                 capturedAt: capturedAt, captureID: record.captureID)
         case .yappy:
             try await service.captureYappy(content: record.content, capturedAt: capturedAt, captureID: record.captureID)

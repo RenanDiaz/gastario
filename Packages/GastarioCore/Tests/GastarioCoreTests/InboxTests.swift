@@ -150,6 +150,17 @@ struct InboxTests {
         #expect(exists("Procesados/2026-12/card-c-1.json"))
     }
 
+    /// Prueba C: si el atajo reescribió el archivo con la ubicación, se recupera con ella.
+    @Test func recuperaConUbicacionSiElArchivoLaTrae() async throws {
+        let data = Data(#"{"v":1,"id":"c-1","src":"card","merchant":"A","amount":"$1.00","card":"Visa","city":"Panamá","latitude":8.98,"longitude":-79.52}"#.utf8)
+        try write("card-c-1.json", data, modified: old)
+        _ = await reconciler().run(folder: folder, now: now)
+        let movement = try #require(try movements().first)
+        #expect(movement.city == "Panamá")
+        #expect(movement.latitude == 8.98)
+        #expect(movement.longitude == -79.52)
+    }
+
     @Test func dentroDeLaGraciaNoSeToca() async throws {
         try writeCard(id: "c-1", at: now.addingTimeInterval(-9 * 60))
         let report = await reconciler().run(folder: folder, now: now)

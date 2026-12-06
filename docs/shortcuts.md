@@ -31,6 +31,16 @@ Save File        Dictionary
     Subpath                     Gastario-Bandeja/card-[Capture ID].json
     Overwrite If File Exists    apagado
 Current Location
+Dictionary                   ← el mismo de arriba, más la ubicación
+    v, id, src, at, merchant, amount, card    igual que arriba (mismas variables)
+    city      Text    City (de Current Location)
+    latitude  Number  Latitude
+    longitude Number  Longitude
+Save File        Dictionary
+    Ask Where to Save           apagado
+    Destino                     iCloud Drive
+    Subpath                     Gastario-Bandeja/card-[Capture ID].json   (el mismo archivo)
+    Overwrite If File Exists    encendido
 Append to Text File          ← la acción actual del CSV viejo, solo mientras dure la Fase 7
 Log Card Transaction
     Merchant     → Merchant (de la transacción)
@@ -44,6 +54,7 @@ Log Card Transaction
 
 - **El `Save File` va antes de `Current Location`.** Si la ubicación falla y detiene el atajo, o si Gastario no abre, la captura ya quedó en la bandeja.
 - El mismo `Capture ID` va en el nombre del archivo, en el diccionario y en Gastario: así la app sabe que ese archivo ya está guardado y no lo duplica.
+- **El segundo `Save File` reescribe el mismo archivo con la ubicación**, para que una captura recuperada (por ejemplo, con la app vencida) la traiga. Si `Current Location` detiene el atajo, queda el primero, sin ubicación. Es el único que **sobrescribe**; el primero no.
 
 - Si no hay ubicación, deja City, Latitude y Longitude vacíos: el movimiento se guarda igual (AC-10).
 - El trigger corre con el **tap**, no con la aprobación: un pago rechazado también crea un movimiento y se borra a mano.

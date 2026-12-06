@@ -18,12 +18,18 @@ public struct InboxRecord: Sendable, Equatable {
     public var merchant: String
     public var amount: String
     public var cardName: String
+    /// Tarjeta: de `Current Location`, si el atajo reescribió el archivo después de obtenerla
+    /// (segundo `Save File`). `nil` si falta o está vacía.
+    public var city: String?
+    public var latitude: Double?
+    public var longitude: Double?
     /// Yappy: `Content` del correo, tal cual. `""` si falta.
     public var content: String
 
     public init(
         captureID: String, kind: Kind, capturedAt: Date? = nil,
-        merchant: String = "", amount: String = "", cardName: String = "", content: String = ""
+        merchant: String = "", amount: String = "", cardName: String = "",
+        city: String? = nil, latitude: Double? = nil, longitude: Double? = nil, content: String = ""
     ) {
         self.captureID = captureID
         self.kind = kind
@@ -31,6 +37,9 @@ public struct InboxRecord: Sendable, Equatable {
         self.merchant = merchant
         self.amount = amount
         self.cardName = cardName
+        self.city = city
+        self.latitude = latitude
+        self.longitude = longitude
         self.content = content
     }
 }
@@ -70,6 +79,9 @@ public enum InboxRecordParser {
             merchant: text(dictionary["merchant"]) ?? "",
             amount: text(dictionary["amount"]) ?? "",
             cardName: text(dictionary["card"]) ?? "",
+            city: text(dictionary["city"]).flatMap { $0.isEmpty ? nil : $0 },
+            latitude: coordinate(dictionary["latitude"]),
+            longitude: coordinate(dictionary["longitude"]),
             content: text(dictionary["content"]) ?? "")
     }
 
@@ -84,6 +96,14 @@ public enum InboxRecordParser {
         case let double as Double: String(double)
         default: nil
         }
+    }
+
+    /// Número, o texto con punto o coma decimal (`8.98`, `"8,98"`). Vacío o ilegible → `nil`: una
+    /// coordenada inventada es peor que ninguna.
+    private static func coordinate(_ value: Any?) -> Double? {
+        guard let raw = text(value)?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
+        guard let number = Double(raw.replacingOccurrences(of: ",", with: ".")), number.isFinite else { return nil }
+        return number
     }
 
     /// ISO 8601 con hora, con o sin fracción de segundo.

@@ -48,6 +48,20 @@ struct InboxRecordParserTests {
         #expect(try parse(#"{"v":1,"id":"a","src":"card","amount":46.55}"#).amount == "46.55")
     }
 
+    /// Prueba C: el segundo `Save File`, después de `Current Location`, agrega la ubicación.
+    @Test func ubicacionOpcional() throws {
+        let numbers = try parse(#"{"v":1,"id":"a","src":"card","city":"Panamá","latitude":8.98,"longitude":-79.52}"#)
+        #expect(numbers.city == "Panamá")
+        #expect(numbers.latitude == 8.98)
+        #expect(numbers.longitude == -79.52)
+        let texts = try parse(#"{"v":1,"id":"a","src":"card","city":"","latitude":"8,98","longitude":" -79.52 "}"#)
+        #expect(texts.city == nil)
+        #expect(texts.latitude == 8.98)
+        #expect(texts.longitude == -79.52)
+        let missing = try parse(#"{"v":1,"id":"a","src":"card","latitude":"","longitude":"lejos"}"#)
+        #expect(missing.city == nil && missing.latitude == nil && missing.longitude == nil)
+    }
+
     @Test func idIsTrimmed() throws {
         #expect(try parse(#"{"v":1,"id":" a-1\n","src":"card"}"#).captureID == "a-1")
     }

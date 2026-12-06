@@ -227,7 +227,7 @@ El `Save File` de la bandeja va **antes** de `Current Location` y de Gastario: A
 - **Bitácora de captura:** cada invocación de los intents deja una línea por paso (recibido, crudo guardado, guardado, error, terminado) en un archivo del App Group, **fuera de SwiftData**, y cada borrado hecho desde la app también. Si una captura se pierde, dice en qué paso murió o si se borró a mano. Nunca hace fallar una captura. Se ve y se comparte desde Ajustes; se conservan 3 meses.
 - **Bandeja de capturas:** el atajo guarda cada captura en un archivo JSON propio en una carpeta de iCloud Drive (por defecto `Gastario-Bandeja/`), **antes** de `Current Location` y de llamar a Gastario, con el mismo `captureID` que le pasa al intent.
   - La carpeta se elige una vez en Ajustes y la app la recuerda con un bookmark de seguridad. No requiere la capability de iCloud: funciona también con la cuenta gratis, que es la que vence.
-  - Gastario la concilia al pasar a primer plano y al final de cada intent. Un archivo con menos de 10 minutos se deja para después, para que el intent termine con su ubicación y su notificación. Si ya hay un movimiento con ese `captureID`, o se borró desde la app, está conciliado. Si no, se captura con el mismo `CaptureService`, sin ubicación.
+  - Gastario la concilia al pasar a primer plano y al final de cada intent. Un archivo con menos de 10 minutos se deja para después, para que el intent termine con su ubicación y su notificación. Si ya hay un movimiento con ese `captureID`, o se borró desde la app, está conciliado. Si no, se captura con el mismo `CaptureService`. La ubicación viene solo si el atajo alcanzó a reescribir el archivo después de `Current Location`.
   - Lo conciliado se mueve a `Procesados/<año-mes>/` y se borra a los 3 meses. Un archivo que no se puede leer nunca se borra: se queda y Ajustes lo muestra.
   - Ajustes muestra la carpeta, la última conciliación y los ilegibles, y tiene "Revisar ahora". Sin carpeta, la sección va en rojo.
   - Lo borrado desde la app no vuelve: su `captureID` se recuerda 3 meses.
@@ -383,7 +383,7 @@ La lista es fija en el código (enums con `String` raw value). Cambiarla es un c
 
 ### Bandeja de capturas
 
-35. **App vencida.** Pago con Apple Pay con la app vencida → al reinstalarla y abrirla, el movimiento está en la lista con monto, comercio y tarjeta, sin ubicación y en "Sin nota", y llega "Recuperé 1 movimiento…".
+35. **App vencida.** Pago con Apple Pay con la app vencida → al reinstalarla y abrirla, el movimiento está en la lista con monto, comercio, tarjeta y ubicación, en "Sin nota", y llega "Recuperé 1 movimiento…".
 36. **Sin duplicados.** Una captura normal deja su archivo en la bandeja → la conciliación no crea otro movimiento y el archivo pasa a `Procesados/`.
 37. **Dos compras iguales.** Dos compras iguales seguidas que no llegaron a Gastario → se recuperan dos movimientos.
 38. **Yappy perdido.** Un Yappy que no llegó a Gastario se recupera con todos sus campos. Si ya existía, no se duplica.

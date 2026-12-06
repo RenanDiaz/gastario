@@ -564,7 +564,7 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
 
 | Caso | Hoy | Con la bandeja |
 |---|---|---|
-| App vencida (M/S Betty, 22/10) | Perdida en Gastario | Recuperada al reinstalar y abrir |
+| App vencida (M/S Betty, 22/10) | Perdida en Gastario | Recuperada al reinstalar y abrir, con ubicación |
 | Atajos no invoca el intent, o el proceso muere antes del primer guardado (bitácora: ningún `received`, o `received` sin `rawSaved`) | Perdida en Gastario | Recuperada |
 | `Current Location` detiene el atajo (sospecha de Rey David, 25/10) | Perdida en los dos lados | Recuperada, sin ubicación: la bandeja va antes |
 | El trigger no dispara | Perdida | Perdida. Sigue la entrada manual |
@@ -582,7 +582,7 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
   | `merchant`, `amount`, `card` | De Wallet, tal cual | — |
   | `content` | — | `Content` del correo, tal cual |
 
-  Sin ubicación: la bandeja va antes de `Current Location`.
+  La bandeja va antes de `Current Location`. **Ubicación ("prueba C"):** un segundo `Save File`, justo después de `Current Location`, reescribe el mismo archivo con `city`, `latitude` y `longitude` (número o texto, con punto o coma decimal; vacío o ilegible → `nil`). Si `Current Location` detiene el atajo, queda el primero, sin ubicación. Un archivo a medio reescribir no parsea y está dentro de la gracia.
 - **`captureID`.** Lo genera el atajo: `Current Date` con formato `yyyyMMdd-HHmmss-SSS`, un guion y un `Random Number` entre 1000 y 9999. Es opaco: la app no lo interpreta, solo lo compara.
 - **Atajos** (`docs/shortcuts.md`):
   ```
@@ -640,7 +640,6 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
 
 **Fuera de alcance.**
 - Importar los CSVs viejos (sigue en v1.1). Lo perdido antes de esta fase se agrega con "+" o, si es Yappy, con "Pegar correo de Yappy".
-- Recuperar la ubicación de una captura recuperada. Candidato, por probar ("prueba C"): un segundo `Save File` justo después de `Current Location` que reescribe el mismo archivo con `city`, `latitude` y `longitude`; si `Current Location` falla, queda el primero. Se decide después de ver `Save File` dentro de la automatización de Wallet.
 - Leer Mail desde Gastario.
 
 **Entregables.**
@@ -672,7 +671,7 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
   - El parámetro `captureID` en `nil` → captura igual que hoy.
 
 **Criterios de aceptación** (`INTENT.md`, AC-35 a AC-40).
-- **AC-35. App vencida.** Pago con Apple Pay con la app vencida → al reinstalarla y abrirla, el movimiento está en la lista con monto, comercio y tarjeta, sin ubicación y en "Sin nota", y llega "Recuperé 1 movimiento…".
+- **AC-35. App vencida.** Pago con Apple Pay con la app vencida → al reinstalarla y abrirla, el movimiento está en la lista con monto, comercio, tarjeta y ubicación, en "Sin nota", y llega "Recuperé 1 movimiento…".
 - **AC-36. Sin duplicados.** Una captura normal deja su archivo en la bandeja → la conciliación no crea otro movimiento y el archivo pasa a `Procesados/`.
 - **AC-37. Dos compras iguales.** Dos compras iguales seguidas que no llegaron a Gastario → se recuperan dos movimientos.
 - **AC-38. Yappy perdido.** Un Yappy que no llegó a Gastario se recupera con todos sus campos. Si ya existía, no se duplica.
@@ -689,6 +688,7 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
 - [ ] 📱 AC-39 y AC-40.
 - [ ] 📱 En modo avión, el atajo de tarjeta escribe en la bandeja y la app lo lee.
 - [ ] 📱 En el próximo vencimiento real, o en una reinstalación tardía, no se pierde nada.
+- [ ] 📱 Prueba C: con "Desactivar capturas" (Debug), un pago con Apple Pay se recupera con ubicación.
 
 **Riesgos.**
 - **`Save File` es un punto único de falla nuevo:** si falla, el atajo se detiene antes de Gastario. Es el mismo riesgo del `Append` de la transición, que en la comparación del 28/10 corrió cada vez que el atajo llegó a él. Se acepta.
