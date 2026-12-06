@@ -1,4 +1,5 @@
 import GastarioCore
+import OSLog
 import SwiftData
 import SwiftUI
 import UIKit
@@ -15,6 +16,7 @@ struct MovementDetailView: View {
     @State private var copiedAt: Date?
     @State private var noteDraft = ""
     @FocusState private var noteFieldFocused: Bool
+    @Environment(\.scenePhase) private var scenePhase
     private let router = NotificationRouter.shared
 
     var body: some View {
@@ -138,15 +140,8 @@ struct MovementDetailView: View {
         .sheet(isPresented: $editing) {
             EditMovementView(movement: movement)
         }
-        .task(id: router.noteToEdit) {
-            // C21: desde la notificación, el cursor va al campo de nota del detalle. Con nota ya
-            // escrita no hay campo: queda el detalle.
-            guard router.noteToEdit == movement.id else { return }
-            // Un foco puesto a mitad del push se pierde: se espera a que termine.
-            guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
-            if !movement.hasNote { noteFieldFocused = true }
-            // Se limpia al final: cambiar el id de este `.task` lo cancela.
-            router.noteToEdit = nil
+        .task(id: NoteFocusRequest(movementID: router.noteToEdit, active: scenePhase == .active)) {
+            await focusNoteFromNotification()
         }
         .attachmentPresenters(attachmentFlow, movement: movement)
     }
@@ -181,6 +176,25 @@ struct MovementDetailView: View {
         return components?.url
     }
 
+    /// C21: desde la notificación, el cursor va al campo de nota del detalle. Con nota ya escrita
+    /// no hay campo: queda el detalle. iOS ignora el foco pedido a mitad del push o con la app
+    /// todavía inactiva (al abrirla desde la pantalla bloqueada), así que se espera a que la escena
+    /// esté activa y se reintenta hasta que el campo lo tenga.
+    private func focusNoteFromNotification() async {
+        guard router.noteToEdit == movement.id, scenePhase == .active else { return }
+        var attempts = 0
+        while !movement.hasNote, !noteFieldFocused, attempts < 6 {
+            guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
+            attempts += 1
+            noteFieldFocused = true
+            guard (try? await Task.sleep(for: .milliseconds(150))) != nil else { return }
+        }
+        Logger.app.info(
+            "C21: foco en la nota \(noteFieldFocused ? "puesto" : "no puesto", privacy: .public) tras \(attempts) intento(s)")
+        // Se limpia al final: cambiar el id del `.task` lo cancela.
+        router.noteToEdit = nil
+    }
+
     /// Guarda lo escrito en el campo de nota con `MovementEditor.addNote`, que no pisa una nota
     /// que ya exista. Va antes de abrir la hoja "Editar", para que la hoja lo traiga.
     private func commitNote() {
@@ -196,4 +210,11 @@ struct MovementDetailView: View {
         try? context.save()
         reparseResult = changed ? "Actualizado con el parser actual." : "Sin cambios."
     }
+}
+
+/// Lo que dispara el foco desde la notificación (C21): el movimiento pedido y si la escena está
+/// activa. Cambiar cualquiera de los dos reinicia el `.task`.
+private struct NoteFocusRequest: Equatable {
+    let movementID: UUID?
+    let active: Bool
 }
