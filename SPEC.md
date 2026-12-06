@@ -283,7 +283,7 @@ Los cuerpos deben ser **reales**, copiados desde Mail (seleccionar todo el cuerp
 - [ ] 📱 AC-9: borrar una notificación sin responder → el movimiento está en "Sin nota".
 - [ ] 📱 AC-13, AC-14, AC-18 en dispositivo.
 - [x] 📱 Nota desde el detalle: en un movimiento sin nota, escribirla en el campo y tocar "Listo" → queda guardada, el campo pasa a texto con "Anotada" y el movimiento sale de "Sin nota".
-- [ ] 📱 Nota desde el detalle: escribirla y volver a la lista sin tocar "Listo" también la guarda; escribirla y tocar "Editar" → la hoja la trae.
+- [x] 📱 Nota desde el detalle: escribirla y volver a la lista sin tocar "Listo" también la guarda; escribirla y tocar "Editar" → la hoja la trae.
 - [ ] 📱 AC-15 parcial: borrar un movimiento desaparece de la lista (adjuntos reales se verifican en Fase 6).
 - [x] Fixtures de Fase 1 comparados con el cuerpo crudo real capturado; reemplazados si difieren. ("Pagaste" real coincide con el fixture de Mail; agregado como `paid-merchant-content.txt`.)
 
