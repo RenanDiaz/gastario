@@ -27,6 +27,15 @@ struct LogYappyEmailIntent: AppIntent {
         log.record(.receivedYappy(
             invocation, contentLength: body.count, contentSHA256: hash, captureID: captureID))
 
+        #if DEBUG
+        // Fase 7c: simula una app que no guarda (vencida) para probar la bandeja.
+        if CaptureSwitch.isDisabled {
+            let error = CaptureSwitch.Disabled()
+            log.record(.error(invocation, error))
+            throw error
+        }
+        #endif
+
         do {
             // Solo lanza si el store no responde: un fallo de parseo se guarda igual (principio 1).
             let outcome = try await SharedModelContainer

@@ -107,6 +107,8 @@ Para probar:
 3. Dos compras iguales (AC-37): corre el de tarjeta dos veces → dos movimientos.
 4. Yappy (AC-38): una vez con un Yappy que no está en Gastario (se recupera con todos sus campos) y otra con uno que ya está (no se duplica).
 
+**Con el atajo real (build de Debug):** menú Debug → "Desactivar capturas". Los intents fallan como con la app vencida: el atajo escribe la bandeja y se detiene en la acción de Gastario. Paga algo o recibe un Yappy, reactiva las capturas desde el aviso rojo de la lista y, pasados 10 minutos, vuelve a abrir la app: el movimiento se recupera (AC-35 y AC-38 de punta a punta). En la bitácora la invocación queda con el error "Capturas desactivadas".
+
 En Ajustes → Bandeja de capturas se ve la última revisión; "Revisar ahora" la corre sin esperar a reabrir la app (la gracia sigue).
 
 ## Diagnóstico de facturas (spike S1, temporal)

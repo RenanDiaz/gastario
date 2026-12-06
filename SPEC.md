@@ -653,6 +653,7 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
 - `Gastario/Settings/InboxSection.swift`, `Gastario/Movements/PasteYappyView.swift`.
 - `GastarioApp`: la corrida al pasar a `active`. `MovementListView`: "Pegar correo de Yappy" en "+" y registrar el `captureID` al borrar.
 - `docs/shortcuts.md`: los dos atajos con la bandeja y un atajo de prueba que escribe un registro sin llamar a Gastario.
+- `Gastario/Debug/CaptureSwitch.swift`: "Desactivar capturas" en el menú Debug. Los intents fallan después de `received`, como con la app vencida, para probar la bandeja con el atajo real sin desinstalar (desinstalar borra el App Group y con él el store). Solo en Debug, con aviso rojo en la lista mientras está activo.
 
 **Pruebas automáticas.**
 - Linux (`GastarioParsing`): JSON compacto y con saltos; `v` número y texto; claves faltantes → `""`; `id` vacío, `src` desconocido, `v = 2` y datos que no son JSON → error; `at` con y sin fracción y con offset de Panamá; `content` con HTML, comillas, saltos y U+00A0, intacto.

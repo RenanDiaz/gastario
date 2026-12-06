@@ -31,6 +31,10 @@ struct MovementListView: View {
             List {
                 // Fase 7b (C18): con menos de 48 h para que venza la firma.
                 SigningExpiryBanner { showingSettings = true }
+                #if DEBUG
+                // Fase 7c: prueba de la bandeja con el atajo real.
+                CaptureSwitchBanner()
+                #endif
                 Section {
                     SummaryView(movements: movements, period: period, now: now)
                 }

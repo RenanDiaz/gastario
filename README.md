@@ -112,7 +112,7 @@ gastario/
 │   ├── Inbox/               # bandeja de capturas: conciliación al abrir y al final de cada intent
 │   ├── Attachments/         # adjuntos: foto, PDF, link y QR
 │   ├── Settings/            # firma, re-parseo, respaldo, bandeja y bitácora de captura
-│   └── Debug/               # menú Debug: muestras, borrar todo y notificación de prueba (C15)
+│   └── Debug/               # menú Debug: muestras, borrar todo, notificación de prueba (C15) y desactivar capturas (Fase 7c)
 ├── Packages/
 │   ├── GastarioParsing/     # parsers puros, solo Foundation, probados también en Linux
 │   └── GastarioCore/        # SwiftData y servicios, solo plataformas Apple; Diagnostics/ es la bitácora de captura; Signing/, el vencimiento de la firma; Inbox/, la bandeja de capturas

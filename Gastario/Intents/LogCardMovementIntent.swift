@@ -31,6 +31,15 @@ struct LogCardMovementIntent: AppIntent {
             merchant: merchant, amount: amount, cardName: cardName,
             city: city, latitude: latitude, longitude: longitude), captureID: captureID))
 
+        #if DEBUG
+        // Fase 7c: simula una app que no guarda (vencida) para probar la bandeja.
+        if CaptureSwitch.isDisabled {
+            let error = CaptureSwitch.Disabled()
+            log.record(.error(invocation, error))
+            throw error
+        }
+        #endif
+
         let inputs = CardRawInputs(
             merchant: merchant ?? "", amount: amount ?? "", cardName: cardName ?? "",
             city: city, latitude: latitude, longitude: longitude)
