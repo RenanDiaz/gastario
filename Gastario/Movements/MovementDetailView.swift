@@ -4,7 +4,8 @@ import SwiftUI
 import UIKit
 
 /// Detalle con edición, re-parseo y cuerpo crudo (SPEC Fase 4). Sin nota, la sección "Nota" es
-/// un campo para escribirla ahí mismo; con nota, se cambia con "Editar".
+/// un campo para escribirla ahí mismo; con nota, se cambia con "Editar". Al llegar desde una
+/// notificación, el cursor va a ese campo (C21).
 struct MovementDetailView: View {
     @Environment(\.modelContext) private var context
     let movement: Movement
@@ -12,7 +13,6 @@ struct MovementDetailView: View {
     @State private var reparseResult: String?
     @State private var attachmentFlow = AttachmentFlow()
     @State private var copiedAt: Date?
-    @State private var focusNote = false
     @State private var noteDraft = ""
     @FocusState private var noteFieldFocused: Bool
     private let router = NotificationRouter.shared
@@ -135,18 +135,17 @@ struct MovementDetailView: View {
             }
         }
         .onDisappear { commitNote() }
-        .sheet(isPresented: $editing, onDismiss: { focusNote = false }) {
-            EditMovementView(movement: movement, focusNote: focusNote)
+        .sheet(isPresented: $editing) {
+            EditMovementView(movement: movement)
         }
         .task(id: router.noteToEdit) {
+            // C21: desde la notificación, el cursor va al campo de nota del detalle. Con nota ya
+            // escrita no hay campo: queda el detalle.
             guard router.noteToEdit == movement.id else { return }
-            // Presentar la hoja a mitad del push puede fallar en silencio: se espera a que termine.
+            // Un foco puesto a mitad del push se pierde: se espera a que termine.
             guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
-            commitNote()
-            focusNote = true
-            editing = true
-            // Se limpia al final: cambiar el id de este `.task` lo cancela, y antes se limpiaba
-            // antes de esperar, así que la hoja nunca se abría.
+            if !movement.hasNote { noteFieldFocused = true }
+            // Se limpia al final: cambiar el id de este `.task` lo cancela.
             router.noteToEdit = nil
         }
         .attachmentPresenters(attachmentFlow, movement: movement)

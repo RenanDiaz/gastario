@@ -8,18 +8,14 @@ struct EditMovementView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     let movement: Movement
-    /// Al llegar desde una notificación (C15) el teclado abre en la nota.
-    let focusNote: Bool
 
     @State private var amountText: String
     @State private var counterparty: String
     @State private var occurredAt: Date
     @State private var note: String
-    @FocusState private var noteFocused: Bool
 
-    init(movement: Movement, focusNote: Bool = false) {
+    init(movement: Movement) {
         self.movement = movement
-        self.focusNote = focusNote
         _amountText = State(initialValue: movement.amount == 0 ? "" : AmountInput.text(movement.amount))
         _counterparty = State(initialValue: movement.counterparty ?? "")
         _occurredAt = State(initialValue: movement.occurredAt)
@@ -48,14 +44,7 @@ struct EditMovementView: View {
                 }
                 Section("Nota") {
                     TextField("¿En qué fue?", text: $note, axis: .vertical)
-                        .focused($noteFocused)
                 }
-            }
-            .task {
-                // Se enfoca cuando la hoja terminó de subir: un foco puesto mientras sube puede
-                // perderse.
-                guard focusNote, (try? await Task.sleep(for: .milliseconds(600))) != nil else { return }
-                noteFocused = true
             }
             .navigationTitle("Editar")
             .navigationBarTitleDisplayMode(.inline)

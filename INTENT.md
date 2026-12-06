@@ -186,7 +186,7 @@ El `Save File` de la bandeja va **antes** de `Current Location` y de Gastario: A
   - Títulos: "Gasto", "Ingreso" y, para completar o revisar, "Revisar movimiento".
 - Los movimientos `manual` no generan notificación.
 - Categoría con `UNTextInputNotificationAction` ("Responder"), **sin** la opción `.foreground`. La respuesta se guarda en `note` sin abrir la app.
-- Tocar la notificación abre la app en el detalle del movimiento, con el editor abierto y el cursor en la nota.
+- Tocar la notificación abre la app en el detalle del movimiento, con el cursor en el campo de la nota. Si ya tiene nota, abre el detalle sin más.
 - El delegate se registra en un `UIApplicationDelegateAdaptor`, en `application(_:didFinishLaunchingWithOptions:)`. **No** en `.onAppear` ni en el `init` de una vista.
 - Capturas recuperadas de la bandeja: una sola notificación por conciliación, "Recuperé {N} movimiento(s) que no se guardaron a tiempo.", que reemplaza la anterior. Tocarla abre la lista. Cada recuperado no trae su propia pregunta: queda en "Sin nota".
 - Aviso de vencimiento de la firma: una notificación local 24 h antes, "Gastario vence mañana", reprogramada cada vez que se abre la app (ver UI).
