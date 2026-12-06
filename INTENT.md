@@ -27,6 +27,7 @@ Hoy esto vive en dos automatizaciones de Shortcuts que escriben CSVs en iCloud D
 - Re-parsear un movimiento o todos.
 - Adjuntos por movimiento: foto, PDF o link (incluye escanear el QR de factura electrónica).
 - Auto-export de CSV a iCloud Drive como respaldo.
+- Bandeja de capturas en iCloud Drive: el atajo deja una copia de cada captura antes de llamar a Gastario, y la app recupera las que no llegaron.
 - Store de SwiftData en **App Group container** desde el día uno.
 
 ## Fuera de alcance v1
@@ -60,6 +61,7 @@ Hoy esto vive en dos automatizaciones de Shortcuts que escriben CSVs en iCloud D
 | `latitude` / `longitude` | Double? | |
 | `rawContent` | String? | Cuerpo completo del correo de Yappy |
 | `rawInputs` | String? | JSON con los parámetros tal cual llegaron al intent de tarjeta |
+| `captureID` | String? | ID que el atajo le da a la captura y que también va en su archivo de la bandeja. Sin `@Attribute(.unique)`, por la misma razón que `confirmation` |
 | `parseStatus` | enum `ok` \| `partial` \| `failed` | Aplica a `card` y `yappy`. `manual` siempre `ok` |
 | `editedFields` | `Set<String>` | Campos corregidos a mano (`amount`, `counterparty`, `occurredAt`). El re-parseo los respeta |
 | `note` | String? | La respuesta "en qué gastaste esto" |
@@ -94,13 +96,16 @@ Hoy esto vive en dos automatizaciones de Shortcuts que escriben CSVs en iCloud D
   4. Guardar.
   5. Programar notificación.
   6. Ejecutar el auto-export si corresponde (ver Respaldo).
+  7. Conciliar la bandeja de capturas (ver Respaldo), con un máximo de 20 archivos.
 - Nunca lanzan error hacia Shortcuts por un fallo de parseo: guardan con el `parseStatus` correspondiente.
+- Parámetro opcional `captureID: String?`, el mismo ID del archivo de la bandeja. Sin él, la captura funciona igual, solo que sin conciliación.
+- **Deduplicación por `captureID`**, antes del paso 1: si ya hay un movimiento con ese `captureID` → no crear, no modificar el existente, no notificar, devolver éxito. Cubre el intent que corre después de que la conciliación ya recuperó su captura.
 
 ### `LogCardMovementIntent`
 
 Título visible en Shortcuts: "Log Card Transaction".
 
-Parámetros: `merchant: String`, `amount: String`, `cardName: String`, `city: String?`, `latitude: Double?`, `longitude: Double?`.
+Parámetros: `merchant: String`, `amount: String`, `cardName: String`, `city: String?`, `latitude: Double?`, `longitude: Double?`, `captureID: String?`.
 
 - Guardar todos los parámetros recibidos en `rawInputs`.
 - **Parseo de monto:**
@@ -111,13 +116,13 @@ Parámetros: `merchant: String`, `amount: String`, `cardName: String`, `city: St
   - Monto vacío, no parseable o `0` → `parseStatus = partial`, `amount = 0`.
   - Merchant vacío → `parseStatus = partial`, `counterparty = nil`.
   - Se guarda igual. Nunca se descarta.
-- Sin deduplicación: no hay ID de transacción y dos compras iguales seguidas pueden ser reales.
+- Sin deduplicación por contenido: no hay ID de transacción y dos compras iguales seguidas pueden ser reales. Solo por `captureID`, que es distinto en cada corrida del atajo.
 
 ### `LogYappyEmailIntent`
 
 Título visible en Shortcuts: "Log Yappy Email".
 
-Parámetro: `content: String` (cuerpo completo del correo). `Content` en Shortcuts entrega el cuerpo **en HTML o en texto plano** según el correo (visto en dispositivo: "Enviaste" llegó en HTML y "Pagaste" en texto). Se guarda tal cual en `rawContent`; el parser acepta ambos y convierte el HTML a texto.
+Parámetros: `content: String` (cuerpo completo del correo) y `captureID: String?`. `Content` en Shortcuts entrega el cuerpo **en HTML o en texto plano** según el correo (visto en dispositivo: "Enviaste" llegó en HTML y "Pagaste" en texto). Se guarda tal cual en `rawContent`; el parser acepta ambos y convierte el HTML a texto.
 
 **Deduplicación.** Antes de insertar, `FetchDescriptor<Movement>` filtrando por `confirmation` **y** `direction`. Si existe → no crear, no modificar el existente, no notificar, devolver éxito. La dirección entra en la clave porque un pago de la cuenta personal a Yappy Comercial llega dos veces con la misma confirmación: como `outflow` ("Pagaste") y como `inflow` ("Recibiste una compra en línea"). Son dos movimientos.
 
@@ -150,17 +155,23 @@ Parámetro: `content: String` (cuerpo completo del correo). `Content` en Shortcu
 ```
 Tarjeta:
 When Any Card is tapped
+Capture ID ← fecha con milisegundos + número al azar
+Save File (bandeja: card-<Capture ID>.json)
 Current Location
-Log Card Transaction (Merchant, Amount, Card or Pass, City, Latitude, Longitude)
+Log Card Transaction (Merchant, Amount, Card or Pass, City, Latitude, Longitude, Capture ID)
 
 Yappy:
 When I receive an email (cualquier remitente)
 Repeat with each item in [Email]
    If Repeat Item → Sender is notificaciones@yappy.com.pa
-      Log Yappy Email (Repeat Item → Content)
+      Capture ID ← igual
+      Save File (bandeja: yappy-<Capture ID>.json)
+      Log Yappy Email (Repeat Item → Content, Capture ID)
    End If
 End Repeat
 ```
+
+El `Save File` de la bandeja va **antes** de `Current Location` y de Gastario: Atajos no tiene manejo de errores, y si Gastario no corre (app vencida) o `Current Location` detiene el atajo, lo único que queda es lo que ya se escribió. Formato del archivo y conciliación en [`SPEC.md`, Fase 7c](SPEC.md#fase-7c--bandeja-de-capturas).
 
 ## Notificaciones
 
@@ -177,13 +188,14 @@ End Repeat
 - Categoría con `UNTextInputNotificationAction` ("Responder"), **sin** la opción `.foreground`. La respuesta se guarda en `note` sin abrir la app.
 - Tocar la notificación abre la app en el detalle del movimiento, con el editor abierto y el cursor en la nota.
 - El delegate se registra en un `UIApplicationDelegateAdaptor`, en `application(_:didFinishLaunchingWithOptions:)`. **No** en `.onAppear` ni en el `init` de una vista.
+- Capturas recuperadas de la bandeja: una sola notificación por conciliación, "Recuperé {N} movimiento(s) que no se guardaron a tiempo.", que reemplaza la anterior. Tocarla abre la lista. Cada recuperado no trae su propia pregunta: queda en "Sin nota".
 - Aviso de vencimiento de la firma: una notificación local 24 h antes, "Gastario vence mañana", reprogramada cada vez que se abre la app (ver UI).
 - El `completionHandler` se llama **después** de que el save de `note` termine, y **en el hilo principal**: al tocar la notificación, UIKit lo exige y de lo contrario la app muere al abrirse.
 
 ## UI
 
 - **Lista** agrupada por día: contraparte, monto con signo, ícono de fuente, indicadores de "sin nota" y "requiere revisión".
-  - Botón "+" para entrada manual.
+  - Botón "+" para entrada manual y para "Pegar correo de Yappy": pego el cuerpo copiado de Mail y se captura como si hubiera llegado por el atajo (parseo, deduplicación y notificación).
   - Swipe para borrar, con confirmación.
 - **Filtros:** "Sin nota" y "Requiere revisión" (`parseStatus != ok`).
 - **Búsqueda:** por contraparte, nota, mensaje de Yappy, tarjeta, ciudad y monto, sin distinguir mayúsculas ni acentos. No busca en el cuerpo crudo. Con búsqueda, una fila con cuántos movimientos coinciden y sus salidas y entradas.
@@ -200,7 +212,7 @@ End Repeat
     - Escanear QR con `DataScannerViewController` → se guarda como `link`.
     - Ver con `QuickLookPreview`; los links abren dentro de la app con `SFSafariViewController`, sin dejar pestañas en Safari.
 - **Resumen** del período: total salidas, total entradas, neto. Con "Todo", el mes en curso. La búsqueda y los filtros no lo cambian.
-- **Ajustes:** fecha de vencimiento de la firma (ver abajo), "Re-parsear todo", fecha del último auto-export, "Exportar ahora" y la bitácora de captura (ver Respaldo).
+- **Ajustes:** fecha de vencimiento de la firma (ver abajo), "Re-parsear todo", fecha del último auto-export, "Exportar ahora", la bitácora de captura y la bandeja de capturas (ver Respaldo).
 - **Vencimiento de la firma.** Firmada con una cuenta gratis, la app vence a los 7 días de instalarla y después no abre, ni siquiera para los intents: las capturas se pierden. Si el bundle trae `embedded.mobileprovision`, Ajustes muestra "La app vence el …", en rojo con menos de 48 h, y con menos de 48 h la lista avisa arriba del resumen. En App Store y TestFlight no se muestra nada.
 
 ## Respaldo
@@ -211,8 +223,14 @@ End Repeat
   - Requiere la capability de iCloud Documents (ubiquity container). No es CloudKit.
 - **Transición:** durante las primeras 2–3 semanas, los Shortcuts viejos siguen escribiendo sus CSVs **en paralelo**, dentro del mismo atajo:
   - El `Append to Text File` va **antes** de la llamada al intent. Si el intent falla, el atajo se detiene y el CSV tiene que haberse escrito ya.
-  - Al final del período, comparar conteos por día entre ambos. Solo entonces se retiran los Append.
+  - Al final del período, comparar conteos por día entre ambos. Solo entonces se retiran los Append. Lo que los reemplaza como copia fuera de Gastario es la bandeja de capturas.
 - **Bitácora de captura:** cada invocación de los intents deja una línea por paso (recibido, crudo guardado, guardado, error, terminado) en un archivo del App Group, **fuera de SwiftData**, y cada borrado hecho desde la app también. Si una captura se pierde, dice en qué paso murió o si se borró a mano. Nunca hace fallar una captura. Se ve y se comparte desde Ajustes; se conservan 3 meses.
+- **Bandeja de capturas:** el atajo guarda cada captura en un archivo JSON propio en una carpeta de iCloud Drive (por defecto `Gastario-Bandeja/`), **antes** de `Current Location` y de llamar a Gastario, con el mismo `captureID` que le pasa al intent.
+  - La carpeta se elige una vez en Ajustes y la app la recuerda con un bookmark de seguridad. No requiere la capability de iCloud: funciona también con la cuenta gratis, que es la que vence.
+  - Gastario la concilia al pasar a primer plano y al final de cada intent. Un archivo con menos de 10 minutos se deja para después, para que el intent termine con su ubicación y su notificación. Si ya hay un movimiento con ese `captureID`, o se borró desde la app, está conciliado. Si no, se captura con el mismo `CaptureService`. La ubicación viene solo si el atajo alcanzó a reescribir el archivo después de `Current Location`.
+  - Lo conciliado se mueve a `Procesados/<año-mes>/` y se borra a los 3 meses. Un archivo que no se puede leer nunca se borra: se queda y Ajustes lo muestra.
+  - Ajustes muestra la carpeta, la última conciliación y los ilegibles, y tiene "Revisar ahora". Sin carpeta, la sección va en rojo.
+  - Lo borrado desde la app no vuelve: su `captureID` se recuerda 3 meses.
 
 ## Exportar CSV
 
@@ -362,6 +380,15 @@ La lista es fija en el código (enums con `String` raw value). Cambiarla es un c
 32. **Buscar.** Escribo "cafe" → aparecen los movimientos cuyo comercio o nota dice "Café", y ningún otro.
 33. **Buscar por monto.** Escribo "49.06" → aparece el movimiento de $49.06.
 34. **Período.** Elijo "Mes anterior" → solo hay movimientos de ese mes en Panamá, el resumen dice ese mes y sus totales coinciden con la suma del CSV de ese mes.
+
+### Bandeja de capturas
+
+35. **App vencida.** Pago con Apple Pay con la app vencida → al reinstalarla y abrirla, el movimiento está en la lista con monto, comercio, tarjeta y ubicación, en "Sin nota", y llega "Recuperé 1 movimiento…".
+36. **Sin duplicados.** Una captura normal deja su archivo en la bandeja → la conciliación no crea otro movimiento y el archivo pasa a `Procesados/`.
+37. **Dos compras iguales.** Dos compras iguales seguidas que no llegaron a Gastario → se recuperan dos movimientos.
+38. **Yappy perdido.** Un Yappy que no llegó a Gastario se recupera con todos sus campos. Si ya existía, no se duplica.
+39. **Pegar correo.** Pego el cuerpo de un Yappy copiado de Mail → se crea el movimiento. Si ya existía, no se duplica.
+40. **Lo borrado no vuelve.** Borro un pago rechazado apenas se captura → no reaparece al conciliar.
 
 ## Pruebas
 

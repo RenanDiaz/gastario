@@ -53,13 +53,23 @@ public struct CaptureInvocation: Identifiable, Equatable, Sendable {
 
     public var isComplete: Bool { stage == .done }
 
+    /// La recuperación de un archivo de la bandeja (Fase 7c), no una invocación de un intent.
+    /// Una recuperación que murió antes de su `recovered` queda como invocación `unknown`: es
+    /// una anomalía y tiene que verse. El archivo sigue en la bandeja y se reintenta.
+    public var isRecovery: Bool { events.contains { $0.ev == .recovered } }
+
+    /// El evento `recovered`, si es una recuperación.
+    public var recovery: CaptureLogEvent? { events.first { $0.ev == .recovered } }
+
     /// Dos `pid` en la misma invocación: iOS relanzó el proceso a mitad de la captura.
     public var pidChanged: Bool { Set(events.map(\.pid)).count > 1 }
 }
 
 public struct CaptureLogSummary: Equatable, Sendable {
-    /// Ordenadas por inicio, de la más vieja a la más nueva.
+    /// Invocaciones de los intents, ordenadas por inicio, de la más vieja a la más nueva.
     public var invocations: [CaptureInvocation]
+    /// Recuperaciones de la bandeja (Fase 7c), en el mismo orden.
+    public var recoveries: [CaptureInvocation] = []
     public var deletions: [CaptureLogEvent]
     public var unreadableLines: Int
 
@@ -96,11 +106,12 @@ public enum CaptureLogReader {
             }
         }
 
-        let invocations = byInvocation
+        let all = byInvocation
             .map { CaptureInvocation(id: $0.key, events: $0.value.sorted { $0.t < $1.t }) }
             .sorted { $0.startedAt < $1.startedAt }
         return CaptureLogSummary(
-            invocations: invocations,
+            invocations: all.filter { !$0.isRecovery },
+            recoveries: all.filter(\.isRecovery),
             deletions: deletions.sorted { $0.t < $1.t },
             unreadableLines: unreadable)
     }

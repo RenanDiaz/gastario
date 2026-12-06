@@ -21,6 +21,8 @@ struct GastarioApp: App {
                 SharedCaptureLog.log.prune()
                 // Aviso de vencimiento de la firma (Fase 7b): con la fecha del perfil instalado ahora.
                 Task { await SigningExpiryReminder.shared.reschedule() }
+                // Bandeja de capturas (Fase 7c): sin límite, para terminar lo que un intent dejó.
+                Task { await InboxService.shared.run() }
             }
         }
     }

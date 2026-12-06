@@ -13,6 +13,8 @@ struct LogYappyEmailIntent: AppIntent {
     /// Cuerpo del correo (`Content` en Atajos, en HTML). Opcional por la misma razón que en
     /// `LogCardMovementIntent`: nunca preguntar en segundo plano.
     @Parameter(title: "Content") var content: String?
+    /// ID de la captura en la bandeja (Fase 7c). Opcional, como en `LogCardMovementIntent`.
+    @Parameter(title: "Capture ID") var captureID: String?
 
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -22,19 +24,31 @@ struct LogYappyEmailIntent: AppIntent {
         let log = SharedCaptureLog.log
         let invocation = UUID()
         let hash = SHA256.hash(data: Data(body.utf8)).map { String(format: "%02x", $0) }.joined()
-        log.record(.receivedYappy(invocation, contentLength: body.count, contentSHA256: hash))
+        log.record(.receivedYappy(
+            invocation, contentLength: body.count, contentSHA256: hash, captureID: captureID))
+
+        #if DEBUG
+        // Fase 7c: simula una app que no guarda (vencida) para probar la bandeja.
+        if CaptureSwitch.isDisabled {
+            let error = CaptureSwitch.Disabled()
+            log.record(.error(invocation, error))
+            throw error
+        }
+        #endif
 
         do {
             // Solo lanza si el store no responde: un fallo de parseo se guarda igual (principio 1).
             let outcome = try await SharedModelContainer
                 .captureService(observer: CaptureLogObserver(log: log, invocation: invocation))
-                .captureYappy(content: body)
+                .captureYappy(content: body, captureID: captureID)
             Logger.app.info("Yappy capturado: \(String(describing: outcome), privacy: .public)")
         } catch {
             log.record(.error(invocation, error))
             throw error
         }
         log.record(.done(invocation))
+        // 7. Bandeja de capturas, con límite: un atraso grande se termina al abrir la app.
+        await InboxService.shared.run(limit: 20)
         return .result()
     }
 }

@@ -9,11 +9,13 @@ import UserNotifications
 /// notificación de prueba para reproducir el toque (C15) sin capturar nada.
 struct DebugMenu: View {
     @Environment(\.modelContext) private var context
+    @AppStorage(CaptureSwitch.key, store: SharedModelContainer.defaults) private var capturesDisabled = false
 
     var body: some View {
         Menu("Debug", systemImage: "ladybug") {
             Button("Insertar muestras", systemImage: "plus") { insertSamples() }
             Button("Notificación de prueba en 5 s", systemImage: "bell") { scheduleTestNotification() }
+            Toggle("Desactivar capturas", systemImage: "nosign", isOn: $capturesDisabled)
             Button("Borrar todo", systemImage: "trash", role: .destructive) { deleteAll() }
         }
     }
@@ -60,6 +62,9 @@ struct DebugMenu: View {
         let movements = (try? context.fetch(FetchDescriptor<Movement>())) ?? []
         for movement in movements {
             SharedCaptureLog.log.record(.deleted(movement, from: .debug))
+            if let captureID = movement.captureID {
+                InboxService.shared.state.recordDeletion(captureID: captureID)
+            }
             context.delete(movement)
         }
         save()

@@ -12,4 +12,7 @@ final class NotificationRouter {
     var movementToOpen: UUID?
     /// Lo limpia `MovementDetailView` al abrir el editor con la nota enfocada.
     var noteToEdit: UUID?
+    /// Tocar el aviso de recuperados de la bandeja (Fase 7c) vuelve a la lista. Lo limpia
+    /// `MovementListView`.
+    var showList = false
 }

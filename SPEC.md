@@ -34,7 +34,7 @@ Huecos encontrados al convertir el intent en fases. Cada uno tiene una decisión
 | C17 | **Confirmado e incorporado a `INTENT.md`.** En la Fase 7 aparecieron pagos que el atajo le pasó a Gastario (la fila está en el CSV viejo) y que no están en el store. `INTENT.md` no pide ningún rastro fuera de SwiftData, así que no hay forma de saber si el intent no corrió, si murió antes de guardar o si el movimiento se borró después. | Bitácora de captura: un archivo JSON Lines en el App Group, escrito sin SwiftData, con una línea por paso de cada invocación de los intents y por cada borrado desde la UI. Se ve y se comparte desde Ajustes. Detalle en la [Fase 7a](#fase-7a--bitácora-de-captura). | 7a |
 | C18 | **Confirmado e incorporado a `INTENT.md`.** Con la cuenta gratis (Personal Team) el perfil de aprovisionamiento vence a los 7 días. Vencido, iOS no abre la app ni para correr los intents: el atajo de tarjeta escribe el Append del CSV viejo y falla al llamar a Gastario. Así se perdió M/S Betty el 22/10 ([Fase 7](#fase-7--transición-operativa)). `INTENT.md` no prevé ningún aviso, y la bitácora (C17) no lo ve porque el proceso ni arranca. Viola el principio 1 sin dejar rastro. | Leer `ExpirationDate` de `embedded.mobileprovision` dentro del bundle. Ajustes muestra "La app vence el …", en rojo con menos de 48 h, y con menos de 48 h la lista también muestra un aviso arriba. Notificación local 24 h antes, reprogramada cada vez que se abre la app. Sin ese archivo (App Store, TestFlight, simulador) no se muestra ni se programa nada. Detalle en la [Fase 7b](#fase-7b--aviso-de-vencimiento-de-la-firma). | 7b |
 | C19 | **Confirmado e incorporado a `INTENT.md`.** La lista ya es larga y `INTENT.md` solo pide los filtros "Sin nota" y "Requiere revisión": no hay forma de encontrar un movimiento por comercio, nota o monto, ni de ver un período. El resumen está fijo al mes en curso (C9). | Búsqueda en la lista (contraparte, nota, mensaje de Yappy, tarjeta, ciudad y monto) y filtro de período (Todo, Este mes, Mes anterior, Rango). Se combinan con el filtro segmentado. El resumen sigue al período; la búsqueda no lo cambia, pero muestra sus propios totales. Nada se guarda entre lanzamientos. Detalle en la [Fase 4a](#fase-4a--búsqueda-y-período). | 4a |
-| C20 | Una captura que el atajo vio pero Gastario no guardó se pierde sin remedio: app vencida (M/S Betty, 22/10; C18 solo avisa), intent que no se invocó o proceso que murió antes del primer guardado (C17 lo diagnostica, no lo recupera), o `Current Location` que detiene el atajo (Rey David, 25/10). Hoy el único respaldo es el `Append` del CSV viejo, que la Fase 7 retira, y su formato solo se importa en v1.1. Atajos no tiene manejo de errores: no se puede "guardar solo si falla". | Bandeja de capturas permanente: el atajo guarda cada captura como archivo JSON en una carpeta de iCloud Drive, **antes** de `Current Location` y de Gastario, con un `captureID` que también recibe el intent. Gastario concilia la carpeta al abrirse y al final de cada intent, y recupera con `CaptureService` lo que no está en el store. `Movement.captureID`, con dedup por él. "Pegar correo de Yappy" para lo perdido antes. Al confirmar, `INTENT.md` cambia en Shortcuts resultantes, parámetros y orden de los intents (un paso 7), Respaldo (la bandeja reemplaza el `Append` al final de la transición) y Ajustes. Detalle en la [Fase 7c](#fase-7c--bandeja-de-capturas). | 7c |
+| C20 | **Confirmado e incorporado a `INTENT.md`.** Una captura que el atajo vio pero Gastario no guardó se pierde sin remedio: app vencida (M/S Betty, 22/10; C18 solo avisa), intent que no se invocó o proceso que murió antes del primer guardado (C17 lo diagnostica, no lo recupera), o `Current Location` que detiene el atajo (Rey David, 25/10). Hoy el único respaldo es el `Append` del CSV viejo, que la Fase 7 retira, y su formato solo se importa en v1.1. Atajos no tiene manejo de errores: no se puede "guardar solo si falla". | Bandeja de capturas permanente: el atajo guarda cada captura como archivo JSON en una carpeta de iCloud Drive, **antes** de `Current Location` y de Gastario, con un `captureID` que también recibe el intent. Gastario concilia la carpeta al abrirse y al final de cada intent, y recupera con `CaptureService` lo que no está en el store. `Movement.captureID`, con dedup por él. "Pegar correo de Yappy" para lo perdido antes. Al confirmar, `INTENT.md` cambia en Shortcuts resultantes, parámetros y orden de los intents (un paso 7), Respaldo (la bandeja reemplaza el `Append` al final de la transición) y Ajustes. Detalle en la [Fase 7c](#fase-7c--bandeja-de-capturas). | 7c |
 | C11 | Un pago de la cuenta personal al propio negocio llega dos veces con la misma `confirmation`; deduplicar solo por `confirmation` pierde uno. | **Confirmado e incorporado a `INTENT.md`.** Clave de deduplicación = `confirmation` + `direction`. | 2 |
 
 ## 3. Arquitectura y convenciones (aplican a todas las fases)
@@ -90,7 +90,7 @@ Por qué dos paquetes y no uno: un agente que corre en la nube (Linux) puede des
 | 7 | Transición | Shortcuts viejos retirados con evidencia | — | 3 + 2–3 semanas |
 | 7a | Bitácora de captura | Una captura perdida dice en qué paso murió o si se borró | — | 2 |
 | 7b | Aviso de vencimiento de la firma | Ajustes dice cuándo vence la app; con menos de 48 h la lista avisa, y llega una notificación 24 h antes | — | 3 |
-| 7c | Bandeja de capturas | Un pago hecho con la app vencida aparece al reinstalarla | — (propuestos AC-35…40) | 2, 7a |
+| 7c | Bandeja de capturas | Un pago hecho con la app vencida aparece al reinstalarla | 35, 36, 37, 38, 39, 40 | 2, 7a |
 | 8 | Tipo y categoría (v2) | Clasifico a mano; resumen y CSV respetan el `kind` | 22, 23, 24, 25, 31 (parcial) | 4, 5 |
 | 9 | Reglas y sugerencias (v2) | La segunda compra en un comercio se clasifica con un toque desde la notificación | 26, 27, 28 | 3, 8 |
 | 10 | Dividir movimientos (v2) | Un movimiento repartido en partes con su propia clasificación | 25, 29, 30, 31 | 8 |
@@ -564,7 +564,7 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
 
 | Caso | Hoy | Con la bandeja |
 |---|---|---|
-| App vencida (M/S Betty, 22/10) | Perdida en Gastario | Recuperada al reinstalar y abrir |
+| App vencida (M/S Betty, 22/10) | Perdida en Gastario | Recuperada al reinstalar y abrir, con ubicación |
 | Atajos no invoca el intent, o el proceso muere antes del primer guardado (bitácora: ningún `received`, o `received` sin `rawSaved`) | Perdida en Gastario | Recuperada |
 | `Current Location` detiene el atajo (sospecha de Rey David, 25/10) | Perdida en los dos lados | Recuperada, sin ubicación: la bandeja va antes |
 | El trigger no dispara | Perdida | Perdida. Sigue la entrada manual |
@@ -582,7 +582,7 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
   | `merchant`, `amount`, `card` | De Wallet, tal cual | — |
   | `content` | — | `Content` del correo, tal cual |
 
-  Sin ubicación: la bandeja va antes de `Current Location`.
+  La bandeja va antes de `Current Location`. **Ubicación ("prueba C"):** un segundo `Save File`, justo después de `Current Location`, reescribe el mismo archivo con `city`, `latitude` y `longitude` (número o texto, con punto o coma decimal; vacío o ilegible → `nil`). Si `Current Location` detiene el atajo, queda el primero, sin ubicación. Un archivo a medio reescribir no parsea y está dentro de la gracia.
 - **`captureID`.** Lo genera el atajo: `Current Date` con formato `yyyyMMdd-HHmmss-SSS`, un guion y un `Random Number` entre 1000 y 9999. Es opaco: la app no lo interpreta, solo lo compara.
 - **Atajos** (`docs/shortcuts.md`):
   ```
@@ -618,11 +618,12 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
   5. Recuperado o conciliado → el archivo se mueve a `Procesados/YYYY-MM/` (mes en Panamá). No se borra: es una copia independiente del store.
   6. Si no se puede leer y está fuera de la gracia, es **ilegible**: se queda donde está, se cuenta y nunca se borra.
   7. Retención: lo de `Procesados/` con más de 3 meses se borra, igual que la bitácora.
-  - `InboxReport`: recuperados, conciliados, ilegibles (con nombre de archivo), pendientes por la gracia y, si la carpeta no se pudo abrir, el error.
+  - `InboxReport`: recuperados, conciliados, ilegibles (con nombre de archivo), pendientes por la gracia, los que quedaron por el límite, los borrados por la retención y, si la carpeta no se pudo abrir o el store lanzó, el error. Un archivo que el store no pudo guardar se queda para la próxima corrida.
+  - Un archivo que iCloud todavía no bajó (`.<nombre>.json.icloud`) se pide y cuenta como pendiente.
 - **Borrados.** Al borrar desde la app un movimiento con `captureID`, el ID se agrega a una lista en `UserDefaults` del App Group (C4), que se conserva 3 meses. Sin esto, un pago rechazado que se borra antes de que pase la gracia volvería a aparecer.
 - **Cuándo corre.** Al pasar la app a `active` y al final de cada intent, después del respaldo (paso 7). Es la misma razón del respaldo ([`INTENT.md`, Respaldo](INTENT.md#respaldo)): el flujo normal es responder desde la notificación, y la app puede pasar semanas sin abrirse. Corre después de guardar y notificar la captura actual, así que no la retrasa ni la puede hacer fallar. En un intent, `limit` es 20: un atraso grande se termina al abrir la app, sin límite. Una sola corrida a la vez por proceso.
 - **Notificación.** Una por corrida, solo si hubo recuperados. Identificador fijo `inbox-recovered`, que reemplaza el aviso anterior. Título "Revisar movimiento", cuerpo "Recuperé {N} movimiento(s) que no se guardaron a tiempo." Tocarla abre la lista. Los recuperados no traen su propia pregunta: quedan en "Sin nota" (AC-9).
-- **Bitácora.** Evento nuevo `recovered`, con su propio `inv`: `captureID`, `src`, `movementID` y `outcome` (`created`, `duplicate` o `alreadyPresent`). `received` agrega `captureID`. En la [tabla de interpretación](#fase-7a--bitácora-de-captura), un `recovered` con el `captureID` de la captura significa que se recuperó de la bandeja.
+- **Bitácora.** Evento nuevo `recovered`, con su propio `inv`: `captureID`, `src`, `movementID` y `outcome` (`created`, `duplicate`, `alreadyPresent` o `deleted`, si su `captureID` se borró desde la app). Los `rawSaved` y `saved` de una recuperación llevan el mismo `inv`. `received` agrega `captureID`. `CaptureLogReader` separa las recuperaciones (las que tienen `recovered`) de las invocaciones de los intents, así no cuentan como capturas sin terminar; una recuperación que murió antes de su `recovered` sí aparece como invocación sin inicio, y su archivo se reintenta. En la [tabla de interpretación](#fase-7a--bitácora-de-captura), un `recovered` con el `captureID` de la captura significa que se recuperó de la bandeja.
 - **Ajustes → "Bandeja de capturas".**
   - "Elegir carpeta" (`.fileImporter` con `UTType.folder`). El bookmark va en `UserDefaults` del App Group.
   - Muestra la carpeta, la hora de la última corrida, su informe y los ilegibles.
@@ -639,7 +640,6 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
 
 **Fuera de alcance.**
 - Importar los CSVs viejos (sigue en v1.1). Lo perdido antes de esta fase se agrega con "+" o, si es Yappy, con "Pegar correo de Yappy".
-- Recuperar la ubicación de una captura recuperada.
 - Leer Mail desde Gastario.
 
 **Entregables.**
@@ -648,9 +648,11 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
 - `Movement.captureID`; `CaptureService` con `captureID` y su dedup.
 - `CaptureLogEvent`: `recovered` y `captureID`.
 - `LogCardMovementIntent` y `LogYappyEmailIntent`: el parámetro y la corrida al final.
+- `Gastario/Inbox/InboxService.swift`: abre la carpeta, corre la conciliación (una a la vez por proceso), guarda el informe y avisa.
 - `Gastario/Settings/InboxSection.swift`, `Gastario/Movements/PasteYappyView.swift`.
 - `GastarioApp`: la corrida al pasar a `active`. `MovementListView`: "Pegar correo de Yappy" en "+" y registrar el `captureID` al borrar.
 - `docs/shortcuts.md`: los dos atajos con la bandeja y un atajo de prueba que escribe un registro sin llamar a Gastario.
+- `Gastario/Debug/CaptureSwitch.swift`: "Desactivar capturas" en el menú Debug. Los intents fallan después de `received`, como con la app vencida, para probar la bandeja con el atajo real sin desinstalar (desinstalar borra el App Group y con él el store). Solo en Debug, con aviso rojo en la lista mientras está activo.
 
 **Pruebas automáticas.**
 - Linux (`GastarioParsing`): JSON compacto y con saltos; `v` número y texto; claves faltantes → `""`; `id` vacío, `src` desconocido, `v = 2` y datos que no son JSON → error; `at` con y sin fracción y con offset de Panamá; `content` con HTML, comillas, saltos y U+00A0, intacto.
@@ -668,8 +670,8 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
   - `CaptureService` con un `captureID` repetido → `.duplicate`, sin insertar, `note` intacta, notifier sin llamar.
   - El parámetro `captureID` en `nil` → captura igual que hoy.
 
-**Criterios de aceptación propuestos** (se agregan a `INTENT.md` al confirmar C20).
-- **AC-35. App vencida.** Pago con Apple Pay con la app vencida → al reinstalarla y abrirla, el movimiento está en la lista con monto, comercio y tarjeta, sin ubicación y en "Sin nota", y llega "Recuperé 1 movimiento…".
+**Criterios de aceptación** (`INTENT.md`, AC-35 a AC-40).
+- **AC-35. App vencida.** Pago con Apple Pay con la app vencida → al reinstalarla y abrirla, el movimiento está en la lista con monto, comercio, tarjeta y ubicación, en "Sin nota", y llega "Recuperé 1 movimiento…".
 - **AC-36. Sin duplicados.** Una captura normal deja su archivo en la bandeja → la conciliación no crea otro movimiento y el archivo pasa a `Procesados/`.
 - **AC-37. Dos compras iguales.** Dos compras iguales seguidas que no llegaron a Gastario → se recuperan dos movimientos.
 - **AC-38. Yappy perdido.** Un Yappy que no llegó a Gastario se recupera con todos sus campos. Si ya existía, no se duplica.
@@ -677,7 +679,7 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
 - **AC-40. Lo borrado no vuelve.** Borro un pago rechazado apenas se captura → no reaparece al conciliar.
 
 **Gate de salida.**
-- [ ] Q9 respondida antes de empezar.
+- [ ] Q9 respondida antes de empezar. Formato, atajo manual y automatización de correo respondidos (6/12); falta `Save File` dentro de la automatización de Wallet.
 - [ ] `scripts/verify.sh` verde en Linux (`GastarioParsing`) y en el job `macos`.
 - [ ] 📱 Elegir la carpeta en Ajustes. Pagar con Apple Pay → el archivo aparece en la bandeja y, abriendo la app pasados 10 minutos, pasa a `Procesados/` sin movimiento nuevo (AC-36).
 - [ ] 📱 AC-35 con el atajo de prueba (escribe en la bandeja y no llama a Gastario): abrir la app pasados 10 minutos → recuperado y llega la notificación.
@@ -686,6 +688,7 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
 - [ ] 📱 AC-39 y AC-40.
 - [ ] 📱 En modo avión, el atajo de tarjeta escribe en la bandeja y la app lo lee.
 - [ ] 📱 En el próximo vencimiento real, o en una reinstalación tardía, no se pierde nada.
+- [ ] 📱 Prueba C: con "Desactivar capturas" (Debug), un pago con Apple Pay se recupera con ubicación.
 
 **Riesgos.**
 - **`Save File` es un punto único de falla nuevo:** si falla, el atajo se detiene antes de Gastario. Es el mismo riesgo del `Append` de la transición, que en la comparación del 28/10 corrió cada vez que el atajo llegó a él. Se acepta.
@@ -966,6 +969,12 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
 | 32 | Buscar | F4a | F4a |
 | 33 | Buscar por monto | F4a | F4a |
 | 34 | Período | F4a | F4a |
+| 35 | App vencida | F7c | F7c |
+| 36 | Sin duplicados | F7c | F7c |
+| 37 | Dos compras iguales | F7c | F7c |
+| 38 | Yappy perdido | F7c | F7c |
+| 39 | Pegar correo | — | F7c |
+| 40 | Lo borrado no vuelve | F7c | F7c |
 
 ## 5. Preguntas abiertas (bloquean la fase indicada)
 
@@ -979,4 +988,4 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
 | Q6 | Entre 5 y 10 `counterparty` crudos de tarjeta, tal como llegan (con prefijos, sucursales, mayúsculas), para fijar las reglas de `CounterpartyNormalizer`. | F9 |
 | Q7 | ¿Las facturas llegan a una cuenta de correo configurada en Mail del iPhone? El trigger solo ve esas cuentas. | S1 |
 | Q8 | ¿Se acepta que una factura se asigne sola sin avisar (AC-F1)? Default: sí, solo con candidato único y monto exacto; se puede desasignar. | F11 |
-| Q9 | Cómo guarda Atajos un `Dictionary` con `Save File`: ¿JSON?, ¿con qué extensión?, ¿escapa bien un `Content` HTML con comillas y saltos de línea? Además: ¿`Format Date` acepta `SSS`?, y ¿`Save File` corre sin preguntar dentro de la automatización de Wallet? Prueba de 10 minutos con un atajo de prueba. Si el diccionario no sale como JSON, `InboxRecordParser` se ajusta a lo que Atajos sí escribe antes de implementar; si un `Content` no se puede guardar bien, Yappy queda con "Pegar correo" y la bandeja es solo de tarjeta. | F7c |
+| Q9 | **Resuelta para el atajo manual y la automatización de correo (6/12); falta la de Wallet.** `Save File` con un `Dictionary` escribe JSON compacto en UTF-8, sin BOM, con la extensión del `Subpath`, las claves en cualquier orden, `v` como número y `/` escapada como `\/`. Comillas, saltos de línea y tabuladores de un `Content` HTML salen bien escapados. `Format Date` acepta `SSS` (milisegundos reales). La carpeta es la que elija la acción (la raíz de iCloud Drive o cualquier otra). `InboxRecordParser` lo lee sin cambios (fixture `Fixtures/Inbox/shortcuts-card.json`). Dentro de la automatización de correo, con un Yappy real, `Save File` corrió sin preguntar; el `Content` (en texto plano en ese correo) conservó el U+00A0 de `a. m.` y `YappyEmailParser` lo leyó `ok` con todos sus campos (no se agrega como fixture: trae datos de un tercero). Pendiente: que `Save File` corra sin preguntar dentro de la automatización de Wallet. Pregunta original: cómo guarda Atajos un `Dictionary` con `Save File`: ¿JSON?, ¿con qué extensión?, ¿escapa bien un `Content` HTML con comillas y saltos de línea? Además: ¿`Format Date` acepta `SSS`?, y ¿`Save File` corre sin preguntar dentro de la automatización de Wallet? Prueba de 10 minutos con un atajo de prueba. Si el diccionario no sale como JSON, `InboxRecordParser` se ajusta a lo que Atajos sí escribe antes de implementar; si un `Content` no se puede guardar bien, Yappy queda con "Pegar correo" y la bandeja es solo de tarjeta. | F7c |

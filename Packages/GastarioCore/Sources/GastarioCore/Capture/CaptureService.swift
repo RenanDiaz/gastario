@@ -7,6 +7,11 @@ import SwiftData
 /// 1. guardar el crudo; 2. parsear; 3. actualizar campos y estado; 4. guardar;
 /// 5. notificar; 6. respaldo si corresponde.
 ///
+/// Con `captureID` (Fase 7c), si ya hay un movimiento con ese ID la captura es `.duplicate`
+/// **antes** del paso 1: lo crudo ya está en el store, guardado por el intent o por la
+/// conciliación de la bandeja, el que haya llegado primero. La verificación y el primer `save()`
+/// van sin `await` entre ellos, así dos capturas con el mismo ID no pasan las dos.
+///
 /// La deduplicación de Yappy se hace **después** de guardar el crudo y parsear: necesita la
 /// confirmación, que sale del parser, y un parser que falle antes de guardar perdería la
 /// captura (principio 2). Si resulta duplicado, se borra el recién insertado.
@@ -37,14 +42,21 @@ public final class CaptureService {
     }
 
     /// Solo lanza si el store no responde; un fallo de parseo se guarda como `partial`/`failed`.
-    public func captureCard(_ inputs: CardRawInputs, capturedAt: Date = .now) async throws -> CaptureOutcome {
+    public func captureCard(
+        _ inputs: CardRawInputs, capturedAt: Date = .now, captureID: String? = nil
+    ) async throws -> CaptureOutcome {
         let context = ModelContext(container)
+        let captureID = Self.normalized(captureID)
+        if let existing = try existing(captureID: captureID, in: context) {
+            return await alreadyCaptured(existing)
+        }
 
         // 1. Crudo, con estado provisional `failed` por si lo que sigue falla.
         let movement = Movement(
             source: .card, direction: .outflow, amount: 0, occurredAt: capturedAt, capturedAt: capturedAt,
             parseStatus: .failed, parseIssues: [.amount, .counterparty])
         movement.rawInputs = Self.json(inputs)
+        movement.captureID = captureID
         context.insert(movement)
         try context.save()
         observer.rawSaved(movementID: movement.id)
@@ -67,14 +79,21 @@ public final class CaptureService {
     }
 
     /// Solo lanza si el store no responde; un fallo de parseo se guarda como `partial`/`failed`.
-    public func captureYappy(content: String, capturedAt: Date = .now) async throws -> CaptureOutcome {
+    public func captureYappy(
+        content: String, capturedAt: Date = .now, captureID: String? = nil
+    ) async throws -> CaptureOutcome {
         let context = ModelContext(container)
+        let captureID = Self.normalized(captureID)
+        if let existing = try existing(captureID: captureID, in: context) {
+            return await alreadyCaptured(existing)
+        }
 
         // 1.
         let movement = Movement(
             source: .yappy, direction: .outflow, amount: 0, occurredAt: capturedAt, capturedAt: capturedAt,
             parseStatus: .failed, parseIssues: Set(ParseIssue.allCases))
         movement.rawContent = content
+        movement.captureID = captureID
         context.insert(movement)
         try context.save()
         observer.rawSaved(movementID: movement.id)
@@ -106,6 +125,36 @@ public final class CaptureService {
 
         await finish(movement.id)
         return .created(movement.id)
+    }
+
+    /// El movimiento que ya tiene ese `captureID`, si hay.
+    private func existing(captureID: String?, in context: ModelContext) throws -> Movement? {
+        guard let captureID else { return nil }
+        let target: String? = captureID
+        var descriptor = FetchDescriptor<Movement>(
+            predicate: #Predicate { $0.captureID == target },
+            sortBy: [SortDescriptor(\.capturedAt)])
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first
+    }
+
+    /// Sin insertar, sin tocar el existente y sin notificar. La bitácora lo ve como un duplicado
+    /// del existente.
+    private func alreadyCaptured(_ existing: Movement) async -> CaptureOutcome {
+        let id = existing.id
+        observer.saved(
+            movementID: id, outcome: .duplicate(existing: id),
+            status: existing.parseStatus, issues: existing.parseIssues)
+        await backup.runIfDue()
+        return .duplicate(existing: id)
+    }
+
+    /// Un ID vacío (el atajo pasó la variable sin valor) es lo mismo que no tener ID.
+    static func normalized(_ captureID: String?) -> String? {
+        guard let trimmed = captureID?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+            return nil
+        }
+        return trimmed
     }
 
     private func duplicate(of movement: Movement, in context: ModelContext) throws -> UUID? {

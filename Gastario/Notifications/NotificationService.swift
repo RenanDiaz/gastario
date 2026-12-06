@@ -7,6 +7,8 @@ import UserNotifications
 enum NotificationIDs {
     static let category = "MOVEMENT_QUESTION"
     static let replyAction = "REPLY"
+    /// Aviso de capturas recuperadas de la bandeja (Fase 7c). No es un UUID: no abre un detalle.
+    static let inboxRecovered = "inbox-recovered"
 }
 
 /// Paso 5 del pipeline de captura: notificación local inmediata con respuesta de texto
