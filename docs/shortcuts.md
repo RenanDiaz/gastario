@@ -4,9 +4,9 @@ Cómo configurar los dos atajos que alimentan Gastario ([`SPEC.md` Fase 2](../SP
 
 > **Transición (2–3 semanas).** Los atajos siguen escribiendo el CSV viejo **en paralelo**. El `Append to Text File` va **antes** de la acción de Gastario: si Gastario falla, el atajo se detiene y la fila del CSV ya quedó escrita ([`INTENT.md`, Respaldo](../INTENT.md#respaldo)). Los Append se quitan en la Fase 7, después de comparar conteos.
 
-> **Bandeja de capturas ([Fase 7c](../SPEC.md#fase-7c--bandeja-de-capturas)).** Cada atajo guarda una copia de la captura en `iCloud Drive/Shortcuts/Gastario-Bandeja/` **antes** de `Current Location` y de Gastario, con un `Capture ID` que también le pasa a Gastario. Si Gastario no corre (app vencida) o el atajo se detiene, la app recupera la captura al abrirse. La bandeja es permanente: se queda cuando se retiren los Append.
+> **Bandeja de capturas ([Fase 7c](../SPEC.md#fase-7c--bandeja-de-capturas)).** Cada atajo guarda una copia de la captura en `iCloud Drive/Gastario-Bandeja/` **antes** de `Current Location` y de Gastario, con un `Capture ID` que también le pasa a Gastario. Si Gastario no corre (app vencida) o el atajo se detiene, la app recupera la captura al abrirse. La bandeja es permanente: se queda cuando se retiren los Append.
 
-Antes de empezar, abre Gastario una vez después de instalarla para que Atajos vea sus acciones. Para la bandeja, en Gastario → Ajustes → **Bandeja de capturas** → "Elegir carpeta", elige `iCloud Drive/Shortcuts/Gastario-Bandeja` (el primer `Save File` la crea; también puedes crearla desde Archivos). `Save File` escribe dentro de la carpeta `Shortcuts` de iCloud Drive, no en la raíz: ahí mismo están los CSVs viejos.
+Antes de empezar, abre Gastario una vez después de instalarla para que Atajos vea sus acciones. Para la bandeja, en Gastario → Ajustes → **Bandeja de capturas** → "Elegir carpeta", elige `iCloud Drive/Gastario-Bandeja` (el primer `Save File` la crea; también puedes crearla desde Archivos). La carpeta del atajo y la de Ajustes tienen que ser la misma: si cambias una, cambia la otra.
 
 ## Tarjeta (Apple Pay)
 
@@ -27,7 +27,7 @@ Dictionary
     card     Text    Card or Pass
 Save File        Dictionary
     Ask Where to Save           apagado
-    Destino                     Shortcuts (la carpeta por defecto de Atajos en iCloud Drive)
+    Destino                     iCloud Drive (la raíz, no la carpeta Shortcuts)
     Subpath                     Gastario-Bandeja/card-[Capture ID].json
     Overwrite If File Exists    apagado
 Current Location
@@ -102,7 +102,7 @@ Dos atajos manuales que escriben en la bandeja **sin llamar a Gastario**: simula
 **"Prueba bandeja Yappy":** `Get Clipboard` y los pasos del Yappy hasta el `Save File`, con `content` = `Clipboard`. Antes de correrlo, en Mail abre un correo de Yappy, selecciona todo el texto y cópialo.
 
 Para probar:
-1. Corre el atajo. En Archivos, el archivo está en `iCloud Drive/Shortcuts/Gastario-Bandeja/`.
+1. Corre el atajo. En Archivos, el archivo está en `iCloud Drive/Gastario-Bandeja/`.
 2. Espera 10 minutos (la gracia) y abre Gastario: aparece el movimiento, en "Sin nota", y llega "Recuperé 1 movimiento…". El archivo pasó a `Procesados/<año-mes>/`.
 3. Dos compras iguales (AC-37): corre el de tarjeta dos veces → dos movimientos.
 4. Yappy (AC-38): una vez con un Yappy que no está en Gastario (se recupera con todos sus campos) y otra con uno que ya está (no se duplica).
