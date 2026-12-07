@@ -16,6 +16,8 @@ struct MovementDetailView: View {
     @State private var copiedAt: Date?
     @State private var noteDraft = ""
     @FocusState private var noteFieldFocused: Bool
+    /// Si el teclado está en pantalla: lo usa C21 para saber si el foco pegó de verdad.
+    @State private var keyboardVisible = false
     @Environment(\.scenePhase) private var scenePhase
     private let router = NotificationRouter.shared
 
@@ -143,6 +145,12 @@ struct MovementDetailView: View {
         .task(id: NoteFocusRequest(movementID: router.noteToEdit, active: scenePhase == .active)) {
             await focusNoteFromNotification()
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+            keyboardVisible = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
+            keyboardVisible = false
+        }
         .attachmentPresenters(attachmentFlow, movement: movement)
     }
 
@@ -177,20 +185,30 @@ struct MovementDetailView: View {
     }
 
     /// C21: desde la notificación, el cursor va al campo de nota del detalle. Con nota ya escrita
-    /// no hay campo: queda el detalle. iOS ignora el foco pedido a mitad del push o con la app
-    /// todavía inactiva (al abrirla desde la pantalla bloqueada), así que se espera a que la escena
-    /// esté activa y se reintenta hasta que el campo lo tenga.
+    /// no hay campo: queda el detalle.
+    ///
+    /// iOS ignora el foco pedido a mitad del push o con la app todavía inactiva, y en el iPhone, al
+    /// arrancar desde la notificación, el campo a veces reporta el foco y el teclado nunca sale.
+    /// Por eso se espera a que la escena esté activa y se da por hecho solo cuando el teclado
+    /// aparece: si no aparece en un segundo, se quita el foco y se vuelve a pedir.
     private func focusNoteFromNotification() async {
         guard router.noteToEdit == movement.id, scenePhase == .active else { return }
+        // El push termina antes del primer intento.
+        guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
         var attempts = 0
-        while !movement.hasNote, !noteFieldFocused, attempts < 6 {
-            guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
+        while !movement.hasNote, !(noteFieldFocused && keyboardVisible), attempts < 5 {
             attempts += 1
+            if noteFieldFocused {
+                noteFieldFocused = false
+                guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
+            }
             noteFieldFocused = true
-            guard (try? await Task.sleep(for: .milliseconds(150))) != nil else { return }
+            for _ in 0..<10 where !keyboardVisible {
+                guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
+            }
         }
         Logger.app.info(
-            "C21: foco en la nota \(noteFieldFocused ? "puesto" : "no puesto", privacy: .public) tras \(attempts) intento(s)")
+            "C21: teclado en la nota \(keyboardVisible ? "visible" : "no visible", privacy: .public) tras \(attempts) intento(s)")
         // Se limpia al final: cambiar el id del `.task` lo cancela.
         router.noteToEdit = nil
     }
