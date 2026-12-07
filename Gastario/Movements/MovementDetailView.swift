@@ -1,9 +1,12 @@
 import GastarioCore
+import OSLog
 import SwiftData
 import SwiftUI
 import UIKit
 
-/// Detalle con edición, re-parseo y cuerpo crudo (SPEC Fase 4).
+/// Detalle con edición, re-parseo y cuerpo crudo (SPEC Fase 4). Sin nota, la sección "Nota" es
+/// un campo para escribirla ahí mismo; con nota, se cambia con "Editar". Al llegar desde una
+/// notificación, el cursor va a ese campo (C21).
 struct MovementDetailView: View {
     @Environment(\.modelContext) private var context
     let movement: Movement
@@ -11,7 +14,11 @@ struct MovementDetailView: View {
     @State private var reparseResult: String?
     @State private var attachmentFlow = AttachmentFlow()
     @State private var copiedAt: Date?
-    @State private var focusNote = false
+    @State private var noteDraft = ""
+    @FocusState private var noteFieldFocused: Bool
+    /// Si el teclado está en pantalla: lo usa C21 para saber si el foco pegó de verdad.
+    @State private var keyboardVisible = false
+    @Environment(\.scenePhase) private var scenePhase
     private let router = NotificationRouter.shared
 
     var body: some View {
@@ -56,10 +63,18 @@ struct MovementDetailView: View {
             }
 
             Section("Nota") {
-                Text(movement.note ?? "Sin nota")
-                    .foregroundStyle(movement.hasNote ? .primary : .secondary)
-                if let notedAt = movement.notedAt {
-                    LabeledContent("Anotada", value: MovementPresentation.timestampText(notedAt))
+                if movement.hasNote {
+                    Text(movement.note ?? "")
+                    if let notedAt = movement.notedAt {
+                        LabeledContent("Anotada", value: MovementPresentation.timestampText(notedAt))
+                    }
+                } else {
+                    // Se guarda al tocar "Listo", al salir del campo o al salir del detalle.
+                    TextField("¿En qué fue?", text: $noteDraft, axis: .vertical)
+                        .focused($noteFieldFocused)
+                        .onChange(of: noteFieldFocused) { _, focused in
+                            if !focused { commitNote() }
+                        }
                 }
             }
 
@@ -110,18 +125,31 @@ struct MovementDetailView: View {
         .navigationTitle(movement.counterparty ?? "Movimiento")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Button("Editar") { editing = true }
+            ToolbarItem {
+                Button("Editar") {
+                    commitNote()
+                    editing = true
+                }
+            }
+            ToolbarItemGroup(placement: .keyboard) {
+                if noteFieldFocused {
+                    Spacer()
+                    Button("Listo") { noteFieldFocused = false }
+                }
+            }
         }
-        .sheet(isPresented: $editing, onDismiss: { focusNote = false }) {
-            EditMovementView(movement: movement, focusNote: focusNote)
+        .onDisappear { commitNote() }
+        .sheet(isPresented: $editing) {
+            EditMovementView(movement: movement)
         }
-        .task(id: router.noteToEdit) {
-            guard router.noteToEdit == movement.id else { return }
-            router.noteToEdit = nil
-            // Presentar la hoja a mitad del push puede fallar en silencio: se espera a que termine.
-            guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
-            focusNote = true
-            editing = true
+        .task(id: NoteFocusRequest(movementID: router.noteToEdit, active: scenePhase == .active)) {
+            await focusNoteFromNotification()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+            keyboardVisible = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
+            keyboardVisible = false
         }
         .attachmentPresenters(attachmentFlow, movement: movement)
     }
@@ -156,10 +184,55 @@ struct MovementDetailView: View {
         return components?.url
     }
 
+    /// C21: desde la notificación, el cursor va al campo de nota del detalle. Con nota ya escrita
+    /// no hay campo: queda el detalle.
+    ///
+    /// iOS ignora el foco pedido a mitad del push o con la app todavía inactiva, y en el iPhone, al
+    /// arrancar desde la notificación, el campo a veces reporta el foco y el teclado nunca sale.
+    /// Por eso se espera a que la escena esté activa y se da por hecho solo cuando el teclado
+    /// aparece: si no aparece en un segundo, se quita el foco y se vuelve a pedir.
+    private func focusNoteFromNotification() async {
+        guard router.noteToEdit == movement.id, scenePhase == .active else { return }
+        // El push termina antes del primer intento.
+        guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
+        var attempts = 0
+        while !movement.hasNote, !(noteFieldFocused && keyboardVisible), attempts < 5 {
+            attempts += 1
+            if noteFieldFocused {
+                noteFieldFocused = false
+                guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
+            }
+            noteFieldFocused = true
+            for _ in 0..<10 where !keyboardVisible {
+                guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
+            }
+        }
+        Logger.app.info(
+            "C21: teclado en la nota \(keyboardVisible ? "visible" : "no visible", privacy: .public) tras \(attempts) intento(s)")
+        // Se limpia al final: cambiar el id del `.task` lo cancela.
+        router.noteToEdit = nil
+    }
+
+    /// Guarda lo escrito en el campo de nota con `MovementEditor.addNote`, que no pisa una nota
+    /// que ya exista. Va antes de abrir la hoja "Editar", para que la hoja lo traiga.
+    private func commitNote() {
+        if MovementEditor.addNote(noteDraft, to: movement) {
+            try? context.save()
+        }
+        if movement.hasNote { noteDraft = "" }
+    }
+
     /// Funciona en cualquier estado y respeta `editedFields` (`INTENT.md`, Re-parseo).
     private func reparse() {
         let changed = ReparseService().reparse(movement)
         try? context.save()
         reparseResult = changed ? "Actualizado con el parser actual." : "Sin cambios."
     }
+}
+
+/// Lo que dispara el foco desde la notificación (C21): el movimiento pedido y si la escena está
+/// activa. Cambiar cualquiera de los dos reinicia el `.task`.
+private struct NoteFocusRequest: Equatable {
+    let movementID: UUID?
+    let active: Bool
 }
