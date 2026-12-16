@@ -20,6 +20,7 @@ App iOS que registra cada pago con Apple Pay y cada Yappy, y permite anotar en q
 | 4. Revisión y edición | Implementada. Fixtures comparados con un cuerpo crudo real. Sin nota, el detalle tiene un campo para escribirla sin abrir "Editar" ([`SPEC.md`](SPEC.md#fase-4--revisión-y-edición)). 📱 Verificado: borrar y la nota desde el detalle. Falta: AC-9, AC-13, AC-14, AC-18 |
 | 4a. Búsqueda y período ([`SPEC.md`](SPEC.md#fase-4a--búsqueda-y-período)) | Implementada (C19). Buscar por comercio, nota o monto, y filtrar por mes o rango; el resumen sigue al período. Falta: job `macos` de CI y AC-32, AC-33 y AC-34 en el iPhone |
 | 5. Exportar y respaldo (iCloud Drive) | Implementada. 📱 Verificado: AC-11 ("Exportar ahora" abre en Numbers). Falta: AC-21 (auto-export, requiere cuenta pagada) y export fallido |
+| 5a. `id` en el CSV ([`SPEC.md`](SPEC.md#fase-5a--id-en-el-csv)) | Propuesta (C22), pendiente de confirmar. Contrato con Guardametas en [`docs/contrato-guardametas.md`](docs/contrato-guardametas.md) |
 | 6. Adjuntos (foto, PDF, link, QR de factura) | Implementada. 📱 Verificado: QR, PDF, foto y borrar un adjunto. Falta: AC-19 (PDF de 5 MB tras reabrir), AC-15 completo y captura durante el flujo de adjuntar |
 | 7. Transición | En curso: período en paralelo. Herramienta de comparación lista ([cómo usarla](#transición-fase-7)). Primera comparación (28/10): faltan en Gastario 2 pagos con tarjeta que el CSV viejo sí tiene ([detalle](SPEC.md#fase-7--transición-operativa)). No se puede cerrar hasta investigarlos con la Fase 7a |
 | 7a. Bitácora de captura ([`SPEC.md`](SPEC.md#fase-7a--bitácora-de-captura)) | Implementada; falta verificarla en el iPhone. Bloquea el cierre de la Fase 7 |
@@ -31,7 +32,7 @@ App iOS que registra cada pago con Apple Pay y cada Yappy, y permite anotar en q
 | S1. Spike: correos de factura | Listo para arrancar: atajo de censo en [`docs/shortcuts.md`](docs/shortcuts.md#diagnóstico-de-facturas-spike-s1-temporal), bitácora en [`docs/spikes/invoice-emails.md`](docs/spikes/invoice-emails.md). En paralelo con la Fase 7 |
 | 11. Facturas por correo (v1.1) | Especificada, sujeta al resultado de S1 |
 
-Sin cambios propuestos pendientes de confirmar. Preguntas abiertas ([§5](SPEC.md#5-preguntas-abiertas-bloquean-la-fase-indicada)): Q6 (contrapartes reales de tarjeta, bloquea la Fase 9), Q7 (cuenta de correo de las facturas, bloquea S1), Q8 (asignación automática de facturas, bloquea la Fase 11) y Q9 (cómo guarda Atajos el registro de la bandeja, bloquea la Fase 7c). Detalle de cada fase en el [mapa de fases](SPEC.md#mapa-de-fases).
+Cambio propuesto pendiente de confirmar: [C22](SPEC.md#2-cambios-propuestos-a-intentmd) (`id` en el CSV y contrato con Guardametas). Preguntas abiertas ([§5](SPEC.md#5-preguntas-abiertas-bloquean-la-fase-indicada)): Q6 (contrapartes reales de tarjeta, bloquea la Fase 9), Q7 (cuenta de correo de las facturas, bloquea S1), Q8 (asignación automática de facturas, bloquea la Fase 11) y Q9 (cómo guarda Atajos el registro de la bandeja, bloquea la Fase 7c). Detalle de cada fase en el [mapa de fases](SPEC.md#mapa-de-fases).
 
 ## Requisitos
 
@@ -120,6 +121,7 @@ gastario/
 │   └── TransitionReport/    # Fase 7: compara el export con los CSVs viejos (Mac y Linux)
 ├── docs/
 │   ├── shortcuts.md         # cómo configurar los atajos de captura
+│   ├── contrato-guardametas.md # qué viaja de Gastario a Guardametas (CSV y API v1.1)
 │   ├── spikes/              # bitácoras de spikes (S1: correos de factura)
 │   └── marca/               # ícono y lockup en SVG, capas para Icon Composer
 ├── scripts/verify.sh

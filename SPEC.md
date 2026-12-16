@@ -37,6 +37,7 @@ Huecos encontrados al convertir el intent en fases. Cada uno tiene una decisión
 | C20 | **Confirmado e incorporado a `INTENT.md`.** Una captura que el atajo vio pero Gastario no guardó se pierde sin remedio: app vencida (M/S Betty, 22/10; C18 solo avisa), intent que no se invocó o proceso que murió antes del primer guardado (C17 lo diagnostica, no lo recupera), o `Current Location` que detiene el atajo (Rey David, 25/10). Hoy el único respaldo es el `Append` del CSV viejo, que la Fase 7 retira, y su formato solo se importa en v1.1. Atajos no tiene manejo de errores: no se puede "guardar solo si falla". | Bandeja de capturas permanente: el atajo guarda cada captura como archivo JSON en una carpeta de iCloud Drive, **antes** de `Current Location` y de Gastario, con un `captureID` que también recibe el intent. Gastario concilia la carpeta al abrirse y al final de cada intent, y recupera con `CaptureService` lo que no está en el store. `Movement.captureID`, con dedup por él. "Pegar correo de Yappy" para lo perdido antes. Al confirmar, `INTENT.md` cambia en Shortcuts resultantes, parámetros y orden de los intents (un paso 7), Respaldo (la bandeja reemplaza el `Append` al final de la transición) y Ajustes. Detalle en la [Fase 7c](#fase-7c--bandeja-de-capturas). | 7c |
 | C21 | **Confirmado e incorporado a `INTENT.md`.** Con el campo de nota en el detalle ([Fase 4](#fase-4--revisión-y-edición)), abrir la hoja "Editar" al tocar la notificación (C15) sobra: la persona esperaba llegar al detalle con el cursor en ese campo. | Tocar la notificación abre el detalle con el cursor en el campo de nota, sin abrir la hoja. Si el movimiento ya tiene nota (no hay campo), abre el detalle sin más. El delegate y la navegación de C15 no cambian; el detalle enfoca el campo cuando termina el push. | 4 |
 | C11 | Un pago de la cuenta personal al propio negocio llega dos veces con la misma `confirmation`; deduplicar solo por `confirmation` pierde uno. | **Confirmado e incorporado a `INTENT.md`.** Clave de deduplicación = `confirmation` + `direction`. | 2 |
+| C22 | Guardametas ([M7](https://github.com/RenanDiaz/guardametas/blob/main/docs/mvp-plan.md)) ya importa el CSV de Gastario, pero el CSV v1 no trae `id`: Guardametas deduplica con un hash de fecha + monto + comercio, que cambia cuando edito un movimiento y lo vuelve a importar como gasto nuevo. `INTENT.md` agrega `id` recién en la Fase 8, y no define los valores de `kind`/`category` que Guardametas tiene que mapear. No hay ningún acuerdo escrito entre las dos apps. | Contrato en [`docs/contrato-guardametas.md`](docs/contrato-guardametas.md): columnas, formatos, reglas de compatibilidad (solo se agregan columnas; el consumidor lee por nombre) y los `rawValue` de clasificación que usará la Fase 8. `id` (el `Movement.id`) se adelanta como primera columna del CSV en la [Fase 5a](#fase-5a--id-en-el-csv), sin esperar a la Fase 8. Al confirmar, `INTENT.md` agrega `id` a las columnas de [Exportar CSV](INTENT.md#exportar-csv) y enlaza el contrato. | 5a |
 
 ## 3. Arquitectura y convenciones (aplican a todas las fases)
 
@@ -87,6 +88,7 @@ Por qué dos paquetes y no uno: un agente que corre en la nube (Linux) puede des
 | 4 | Revisión y edición | Filtros, detalle editable, re-parseo, entrada manual, borrar | 9, 13, 14, 15, 17, 18 | 3 |
 | 4a | Búsqueda y período | Encuentro un movimiento por comercio, nota o monto, y veo un mes o rango con sus totales | 32, 33, 34 | 4 |
 | 5 | Exportar y respaldo | CSV en iCloud Drive sin abrir la app | 11, 21 | 2, 4 |
+| 5a | `id` en el CSV | El CSV trae el `id` de cada movimiento; Guardametas lo importa sin duplicar aunque lo edite | — | 5 |
 | 6 | Adjuntos | Foto, PDF, link y QR por movimiento | 15, 19, 20 | 4 |
 | 7 | Transición | Shortcuts viejos retirados con evidencia | — | 3 + 2–3 semanas |
 | 7a | Bitácora de captura | Una captura perdida dice en qué paso murió o si se borró | — | 2 |
@@ -376,6 +378,27 @@ Los cuerpos deben ser **reales**, copiados desde Mail (seleccionar todo el cuerp
 - [ ] 📱 Un export fallido (modo avión + iCloud deshabilitado) no impide la captura ni la notificación.
 
 **Riesgos.** El ubiquity container puede tardar en estar disponible tras la primera activación de iCloud Documents; el primer export puede fallar y reintentarse en la siguiente captura. Eso es comportamiento esperado, no bug.
+
+---
+
+## Fase 5a — `id` en el CSV
+
+**Objetivo.** Que Guardametas importe el CSV sin duplicar lo que edito después ([C22](#2-cambios-propuestos-a-intentmd), [contrato](docs/contrato-guardametas.md)).
+
+**Alcance.**
+- `CSVRow` agrega `id: UUID`; `CSVRow(movement)` usa `movement.id`.
+- `CSVExporter.columns` empieza con `id` (`uuidString`). Las demás columnas no cambian de nombre, formato ni orden relativo.
+- `Tools/TransitionReport` lee por nombre de columna: verificar que ignora `id`.
+- La Fase 8 ya no agrega `id`; solo `kind`, `category`, `subcategory` y `splitGroupId`, con los `rawValue` del [contrato](docs/contrato-guardametas.md#3-valores-de-clasificación-fase-8).
+
+**Pruebas automáticas.**
+- Golden de `CSVExporter` con `id` como primera columna.
+- Dos exports del mismo store dan el mismo `id` por movimiento, también después de editar monto, contraparte y fecha.
+
+**Gate de salida.**
+- [ ] Tests verdes.
+- [ ] 📱 "Exportar ahora" → el CSV abre en Numbers con `id` primero.
+- [ ] 📱 Importar ese CSV en Guardametas, editar un movimiento en Gastario, exportar e importar otra vez → Guardametas lo cuenta como ya existente.
 
 ---
 
@@ -713,7 +736,7 @@ Un `pid` distinto entre dos eventos de la misma invocación no debería pasar. S
 - Resumen del mes: salidas = `expense` + `fixed_expense` + `debt_payment` + por clasificar `outflow`; entradas = `income` + por clasificar `inflow`. Los demás `kind` no suman.
 - Lista: filtro "Por clasificar" con su cuenta; badge en la fila.
 - Editor: sección "Clasificación" con `kind` filtrado por `direction`, categoría y subcategoría (solo Transporte). "Guardar" deshabilitado si falta la categoría obligatoria.
-- CSV: `id` como primera columna, más `kind`, `category`, `subcategory` y `splitGroupId` (vacío hasta la Fase 10). `Tools/TransitionReport` lee por nombre de columna: verificar que sigue leyendo el export nuevo.
+- CSV: `kind`, `category`, `subcategory` y `splitGroupId` (vacío hasta la Fase 10), con los `rawValue` del [contrato con Guardametas](docs/contrato-guardametas.md#3-valores-de-clasificación-fase-8). `id` ya viene de la [Fase 5a](#fase-5a--id-en-el-csv). `Tools/TransitionReport` lee por nombre de columna: verificar que sigue leyendo el export nuevo.
 
 **Pruebas automáticas.**
 - Migración: un store creado con `SchemaV1` en disco (con nota y adjunto) abre con `SchemaV2`, conserva todo y queda con `kind == nil`. (AC-22)
